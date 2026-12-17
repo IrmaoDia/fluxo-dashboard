@@ -40,14 +40,12 @@ const label = {
 }
 export const entities = {
   platforms: z.object({ ...name, code: text.regex(/^[a-z][a-z0-9_]+$/) }),
-  products: z.object(label),
   categories: z.object(label),
   tags: z.object(label),
   accounts: z.object({
     ...name,
     external_id: text,
     platform_id: uuid,
-    product_id: uuid.nullish().default(null),
     currency: currency.default('BRL'),
     timezone: zone.default('America/Sao_Paulo'),
     provider: note,
@@ -60,7 +58,6 @@ export const entities = {
     priority: z.number().int().min(0).max(9999),
     category_id: uuid,
     platform_id: uuid.nullable(),
-    product_id: uuid.nullable(),
     enabled: z.boolean(),
     ignore_case: z.boolean(),
   }),
@@ -82,7 +79,6 @@ export const entry = z.object({
   campaign_name: text,
   campaign_external_id: text.nullish().default(null),
   category_id: uuid.nullable(),
-  product_id: uuid.nullable(),
   tag_ids: z.array(uuid).max(30).default([]),
   amount_minor: amount,
   currency,
@@ -97,7 +93,6 @@ export const recordSchema = z.object({
   account_name: text.optional(),
   campaign_external_id: text.optional(),
   campaign_name: text,
-  product_name: text.optional(),
   category: text.optional(),
   amount_minor: amount,
   currency,
@@ -178,14 +173,13 @@ export function message(e: unknown) {
 export function find<T extends { id: string }>(items: T[], id?: string | null) {
   return items.find((x) => x.id === id)
 }
-export function classify(s: Catalog, name: string, platform: string, product: string | null) {
+export function classify(s: Catalog, name: string, platform: string) {
   const matches = s.rules
     .filter((r) => {
       if (
         r.archived_at ||
         !r.enabled ||
         (r.platform_id && r.platform_id !== platform) ||
-        (r.product_id && r.product_id !== product) ||
         find(s.categories, r.category_id)?.archived_at
       )
         return false

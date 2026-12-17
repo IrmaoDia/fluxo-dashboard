@@ -8,10 +8,10 @@ A aplicação está em [127.0.0.1:3000](http://127.0.0.1:3000). Na pasta do proj
 | --- | --- |
 | Visão geral | Indicadores clicáveis, comparação, distribuição, plataformas, contas, lançamentos e filtros por moeda, intervalo, origem e cadastros |
 | Operação | Inclusão manual, arquivamento, restauração, edição em lote, rascunhos, revisão e importação por CSV ou XLSX |
-| Cadastros | Contas, produtos, plataformas, categorias, tags, regras com prioridade e teste de classificação |
-| Relatórios | Agrupamento, comparativo e exportação CSV, Excel ou impressão em PDF pelo navegador |
-| Sincronização | Prévia, identificação de duplicidades, transação, histórico, idempotência, reversão com conferência de versões |
-| Integração | Servidor Streamable HTTP do SDK oficial, 17 ferramentas, autenticação JWT, metadados, escopos, auditoria e bloqueio do conector |
+| Cadastros | Contas, plataformas, categorias, tags, regras com prioridade e teste de classificação |
+| Relatórios | Gráfico com agrupamentos, comparação e impressão em PDF pelo navegador |
+| Sincronização | Prévia, identificação de duplicidades, transação, histórico, idempotência, reversão e exclusão com conferência de versões |
+| Integração | Servidor Streamable HTTP do SDK oficial, 15 ferramentas, autenticação JWT, metadados, escopos, auditoria e bloqueio do conector |
 | Configurações | Preferências do workspace, exibição, classificação automática e backup JSON |
 
 A referência de design foi analisada pelas capturas enviadas. A identidade visual é própria. Veja o [painel de desktop](painel.png) e a [versão móvel](celular.png).
@@ -23,11 +23,11 @@ A implementação combina Next.js App Router, React, TypeScript estrito, Tailwin
 | Verificação | Resultado |
 | --- | --- |
 | TypeScript e build de produção | Aprovados |
-| Vitest | 12 testes aprovados, incluindo autorização com sessões simuladas |
-| Playwright com Chromium | 5 testes aprovados |
+| Vitest | 17 testes aprovados, incluindo autorização com sessões simuladas |
+| Playwright com Chromium | 6 testes aprovados |
 | npm audit | Nenhuma vulnerabilidade conhecida reportada nesta execução |
-| Cliente oficial MCP em loopback | 17 ferramentas, autenticação assinada de teste, escopos, validação, gravação idempotente e relatório |
-| Base principal | Sem gastos, contas, produtos ou importações de teste |
+| Cliente oficial MCP em loopback | 15 ferramentas, autenticação assinada de teste, escopos, validação, gravação idempotente e relatório |
+| Base principal | Sem gastos, contas ou importações de teste |
 
 A cobertura inclui o acumulado de R$ 10 mil, R$ 15 mil e R$ 22 mil, com saldo final de R$ 22 mil, reenvio simultâneo, sobreposição diária e mensal, classificação manual, reversão e falha transacional. O navegador verificou larguras de 390, 768, 1280, 1366, 1440 e 1920 px. Os testes de upload automatizados cobrem CSV. A exportação cobriu CSV e XLSX. A entrada XLSX e a impressão física precisam de conferência com os arquivos e dispositivos do ambiente final.
 

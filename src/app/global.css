@@ -935,6 +935,20 @@ tr:hover td {
   gap: 0;
   flex-wrap: nowrap;
 }
+td button.deleteSync:not(.textBtn) {
+  color: #b62e48;
+}
+td button.deleteSync:hover {
+  background: #fff0f2;
+}
+.btn.destructive {
+  color: white;
+  background: #b42340;
+  border-color: #b42340;
+}
+.btn.destructive:hover {
+  background: #971a34;
+}
 .compact td {
   padding-block: 6px;
 }
@@ -1079,6 +1093,116 @@ input[type='checkbox'] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+.expenseDate {
+  position: relative;
+  min-width: 0;
+}
+.dateTrigger {
+  margin-top: 7px;
+  height: 40px;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 11px;
+  background: white;
+  border: 1px solid #dedbe4;
+  border-radius: 8px;
+}
+.dateTrigger[aria-expanded='true'] {
+  border-color: #b38cfb;
+  box-shadow: 0 0 0 3px #f1eaff;
+}
+.datePopover {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 7px);
+  right: 0;
+  width: min(300px, 100vw - 42px);
+  padding: 5px 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  box-shadow:
+    0 8px 30px #24153520,
+    0 2px 6px #2415350b;
+  color: #36343e;
+  font-variant-numeric: tabular-nums;
+}
+.dateHeader,
+.dateHeader > div,
+.dateHeader span {
+  display: flex;
+  align-items: center;
+}
+.dateHeader {
+  justify-content: space-between;
+  font-size: 16px;
+}
+.dateHeader > div {
+  gap: 8px;
+}
+.dateHeader span {
+  position: relative;
+  gap: 3px;
+}
+.dateHeader span select {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+}
+.dateHeader span:focus-within {
+  outline: 2px solid #b38cfb;
+  border-radius: 4px;
+}
+.dateHeader span svg.lucide {
+  width: 14px;
+}
+.dateGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  place-items: center;
+  row-gap: 2px;
+}
+.dateGrid small {
+  line-height: 26px;
+  font-weight: 600;
+}
+.datePopover button {
+  display: grid;
+  place-items: center;
+  width: min(35px, 10vw);
+  height: min(35px, 10vw);
+  border: 1px solid transparent;
+  border-radius: 50%;
+}
+.dateGrid button[data-outside='true'] {
+  color: #b8b6c0;
+}
+.dateGrid button[aria-current='date'] {
+  border-color: #919bad;
+}
+.datePopover button:hover:not(:disabled) {
+  background: #efeff2;
+}
+.dateGrid button[aria-pressed='true'] {
+  border-color: #969fb2;
+  color: var(--text);
+  font-weight: 550;
+}
+.dateGrid button[aria-pressed='true']:not([aria-current]) {
+  color: var(--primary);
+  background: var(--soft);
+  border-color: #c9a5ff;
+}
+.dateGrid.monthGrid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.dateGrid.monthGrid button {
+  border-radius: 8px;
+  width: 96%;
 }
 .custom {
   flex-wrap: wrap;

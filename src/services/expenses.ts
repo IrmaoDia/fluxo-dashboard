@@ -33,7 +33,6 @@ export async function saveEntity<K extends Entity>(
   const data = entities[key].parse(input)
   const old = id ? find(s[key] as { id: string }[], uuid.parse(id)) : null
   ensure(!id || old, 'Cadastro inexistente.')
-  if ('product_id' in data && data.product_id) available(s.products, data.product_id)
   if ('platform_id' in data && data.platform_id) available(s.platforms, data.platform_id)
   if ('category_id' in data) available(s.categories, data.category_id)
   if ('external_id' in data) {
@@ -92,7 +91,6 @@ export async function saveExpense(
   const account = find(s.accounts, data.account_id)
   ensure(account, 'Selecione uma conta.')
   available(s.accounts, data.account_id, old?.account_id)
-  if (data.product_id) available(s.products, data.product_id, old?.product_id)
   for (const id of data.tag_ids)
     available(
       s.tags,
@@ -102,7 +100,7 @@ export async function saveExpense(
   const category_id =
     data.category_id ||
     (s.settings.auto_classify
-      ? classify(s, data.campaign_name, account.platform_id, data.product_id)
+      ? classify(s, data.campaign_name, account.platform_id)
       : s.categories.find((x) => x.role === 'pending')!.id)
   available(s.categories, category_id, old?.category_id)
   if (old && old.source !== 'manual' && !options.restore)
@@ -162,7 +160,6 @@ export const actionSchema = z.discriminatedUnion('action', [
     ids: z.array(uuid).min(1),
     archive: z.boolean().optional(),
     category_id: uuid.optional(),
-    product_id: uuid.nullable().optional(),
   }),
   z.object({ action: z.literal('copy'), from: day, to: day }),
   z.object({ action: z.literal('settings'), data: settings }),
@@ -203,7 +200,6 @@ export async function mutate(c: Context, input: unknown) {
     }
     case 'bulk': {
       if (a.category_id) available(s.categories, a.category_id)
-      if (a.product_id) available(s.products, a.product_id)
       for (const id of new Set(a.ids)) {
         const old = find(s.expenses, id)
         ensure(old, 'Lançamento inexistente.')

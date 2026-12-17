@@ -30,7 +30,6 @@ const subtitles: Record<string, string> = {
   '/lancamentos': 'Consulte, classifique e organize os investimentos.',
   '/relatorios': 'Analise e compare seus investimentos em anúncios.',
   '/contas': 'Gerencie as contas usadas nas suas campanhas.',
-  '/produtos': 'Acompanhe o investimento em cada produto e oferta.',
   '/tags': 'Organize categorias, tags adicionais e regras de classificação.',
   '/integracoes': 'Gerencie a conexão do Claude com o seu workspace.',
   '/sincronizacoes': 'Acompanhe as importações e confira cada alteração.',
@@ -127,7 +126,12 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
       if (dismiss) close()
       if (r?.success === false)
         toast.error(r.error || 'Importação não concluída. Consulte o histórico.')
-      else toast.success('Alterações salvas.')
+      else
+        toast.success(
+          'action' in data && data.action === 'deleteSync'
+            ? 'Sincronização excluída.'
+            : 'Alterações salvas.',
+        )
       return r
     } catch (e) {
       toast.error((e as Error).message)
@@ -313,12 +317,7 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
               ) : path === '/sincronizacoes' ? (
                 <Syncs />
               ) : (
-                <Catalogs
-                  key={path}
-                  initial={
-                    path === '/contas' ? 'accounts' : path === '/produtos' ? 'products' : 'categories'
-                  }
-                />
+                <Catalogs key={path} initial={path === '/contas' ? 'accounts' : 'categories'} />
               )}
             </div>
             {stack.map((m, i) => (
@@ -356,7 +355,6 @@ export function options(s: State) {
   return {
     platform: ['Plataforma', s.platforms],
     account_id: ['Conta', s.accounts],
-    product_id: ['Produto', s.products],
     category_id: ['Categoria', s.categories],
     source: ['Origem', Object.entries(origins).map(([id, name]) => ({ id, name }))],
     tag: ['Tag', s.tags],

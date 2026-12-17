@@ -4,14 +4,15 @@ O driver Postgres.js usa `DATABASE_URL` apenas no servidor, sem prepared stateme
 
 ## Estrutura
 
-O schema privado `fluxo` contém um único workspace com UUID fixo para o MVP. O proprietário executa as consultas da aplicação. As tabelas usam RLS sem políticas abertas. O schema e as tabelas não concedem acesso a PUBLIC. Mantenha o schema fora da Data API do Supabase. Não distribua a senha ao frontend.
+O schema privado `fluxo` contém um único workspace com UUID fixo para o MVP. Em produção, o papel de execução `fluxo_app` acessa apenas o workspace autorizado pelas políticas de linha. As tabelas usam RLS sem políticas abertas. O schema e as tabelas não concedem acesso a PUBLIC. Mantenha o schema fora da Data API do Supabase. Não distribua a senha ao frontend.
 
 | Tabela | Uso |
 | --- | --- |
 | workspaces | Preferências JSON, revisão, última autenticação e bloqueio do conector |
 | platforms, accounts | Código da plataforma e identificação externa textual da conta |
-| products, categories, tags | Cadastros reutilizáveis e cores |
-| rules | Correspondência textual, prioridade, plataforma e produto opcionais |
+| products | Tabela antiga preservada para recuperação de históricos e backups |
+| categories, tags | Cadastros reutilizáveis e cores |
+| rules | Correspondência textual, prioridade e plataforma opcional |
 | expenses | Campanha, conta, data, moeda, categoria exclusiva, tags e valor em centavos |
 | validations | Proposta de importação, registros originais, erros e prévia por linha |
 | batches | Chave de idempotência, período, resultado, duração e estado |
@@ -30,6 +31,7 @@ No MVP a campanha fica no lançamento, os snapshots usam a coluna de granularida
 - Os valores enviados substituem os anteriores. Ausências no lote não alteram outros lançamentos. Duas linhas para a mesma chave no lote impedem a confirmação. A classificação manual é preservada por padrão.
 - Toda escrita passa pelo bloqueio transacional da linha do workspace. A prévia válida é associada ao ator e à revisão, expira em 30 minutos e não grava despesas. Alterações concorrentes exigem revalidação. A confirmação cria o lote e executa as gravações em savepoint. Uma falha reverte as gravações financeiras e pode registrar o estado Falha. Uma interrupção do próprio banco pode impedir esse registro. Processando ocorre dentro da transação e não é exposto como progresso em tempo real.
 - Uma nova importação com os mesmos dados ignora itens inalterados. Repetir validação e chave devolve o lote existente. Apenas lotes concluídos podem ser desfeitos. Qualquer revisão posterior bloqueia a reversão inteira. Lançamentos novos são arquivados e versões anteriores são recuperadas. Cadastros auxiliares ficam preservados. Antes de reimportar uma chave arquivada, revise e restaure o lançamento.
+- A exclusão definitiva está disponível apenas ao administrador no painel. O servidor confere a quantidade e as versões dos lançamentos do lote na mesma transação. Ele restaura os registros alterados, apaga os criados e remove as revisões associadas, o lote e sua validação. A auditoria da ação permanece. Se dois lotes modificaram o mesmo lançamento, exclua primeiro o mais recente.
 
 ## Migrations e backup
 

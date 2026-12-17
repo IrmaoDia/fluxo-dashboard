@@ -35,6 +35,7 @@ export type Modal = {
     | 'merge'
     | 'setup'
     | 'batch'
+    | 'deleteSync'
     | 'rulesTest'
     | 'list'
   id?: string
@@ -329,9 +330,6 @@ export function accountName(s: State, id: string) {
 }
 export function platformName(s: State, id: string) {
   return find(s.platforms, find(s.accounts, id)?.platform_id)?.name || '—'
-}
-export function productName(s: State, id: string | null) {
-  return find(s.products, id)?.name || 'Sem produto'
 }
 export function categoryName(s: State, id: string) {
   return find(s.categories, id)?.name || '—'

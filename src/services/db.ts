@@ -48,10 +48,11 @@ export async function snapshot(tx: Tx, write = false): Promise<State> {
   const [w] =
     await tx`select * from fluxo.workspaces where id=${workspace} ${write ? tx`for update` : tx``}`
   const catalog = {} as Catalog
+  // Regras antigas restritas a um produto não devem classificar todas as campanhas.
   for (const key of Object.keys(entities))
     Object.assign(catalog, {
       [key]:
-        await tx`select * from fluxo.${tx(key)} where workspace_id=${workspace} order by created_at,ctid`,
+        await tx`select * from fluxo.${tx(key)} where workspace_id=${workspace} ${key === 'rules' ? tx`and product_id is null` : tx``} order by created_at,ctid`,
     })
   const expenses = await tx<
     Expense[]

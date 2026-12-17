@@ -5,6 +5,7 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { generateKeyPair, SignJWT } from 'jose'
 import { randomUUID } from 'node:crypto'
 import { mcp, metadata } from '@/lib/mcp/http'
+import { admin } from '@/services/admin'
 import { scopes } from '@/lib/mcp/tools'
 const url = 'https://fluxo.test/api/mcp'
 Object.assign(process.env, {
@@ -73,7 +74,7 @@ it('MCP HTTP com tokens assinados, escopos, validação e importação', async (
   )
   await client.connect(transport)
   const list = await client.listTools()
-  expect(list.tools).toHaveLength(17)
+  expect(list.tools).toHaveLength(15)
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const r = await client.callTool({ name, arguments: args })
     if (r.isError) throw Error(JSON.stringify(r.content))
@@ -102,7 +103,6 @@ it('MCP HTTP com tokens assinados, escopos, validação e importação', async (
         currency: 'USD',
         amount_minor: 2387,
         tags: ['Tag MCP'],
-        product_name: 'Produto MCP',
       },
     ],
   })
@@ -119,5 +119,16 @@ it('MCP HTTP com tokens assinados, escopos, validação e importação', async (
     currency: 'USD',
   })
   expect(report.total_minor).toBe(2387)
+  await expect(admin({ action: 'deleteSync', id: a.import_id })).resolves.toEqual({
+    deleted: 1,
+    restored: 0,
+  })
+  const after = await call('consultar_relatorio', {
+    from: d,
+    to: d,
+    account_id: [account.id],
+    currency: 'USD',
+  })
+  expect(after.total_minor).toBe(0)
   await client.close()
 })

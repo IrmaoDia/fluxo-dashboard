@@ -8,21 +8,20 @@ O servidor anuncia metadados RFC 9728 em `/.well-known/oauth-protected-resource/
 
 A autorização OAuth com PKCE S256 ocorre entre o cliente e o provedor. O Fluxo valida assinatura RS256 ou ES256 via JWKS fixo, emissor, audiência, expiração, emissão, cliente, sujeito autorizado e escopos. Aceita um único usuário administrativo do provedor. O token só é aceito no cabeçalho Bearer. O bloqueio em Integrações recusa o cliente imediatamente. Para invalidar tokens no emissor, revogue também a sessão e a concessão no provedor antes de reativar.
 
-Com Supabase, a descoberta anuncia o escopo padrão `email`. A permissão para as 17 ferramentas depende também da assinatura, da audiência exclusiva do MCP, do cliente Claude cadastrado, da identidade do administrador e do papel `authenticated`. A tabela mostra as permissões internas. Com um emissor externo, elas vêm dos escopos do token.
+Com Supabase, a descoberta anuncia o escopo padrão `email`. A permissão para as 15 ferramentas depende também da assinatura, da audiência exclusiva do MCP, do cliente Claude cadastrado, da identidade do administrador e do papel `authenticated`. A tabela mostra as permissões internas. Com um emissor externo, elas vêm dos escopos do token.
 
 | Ferramentas | Escopos |
 | --- | --- |
-| consultar_estrutura | accounts:read, categories:read, products:read |
+| consultar_estrutura | accounts:read, categories:read |
 | listar_contas / cadastrar_conta | accounts:read / accounts:write |
 | listar_categorias, listar_tags / criar_categoria, criar_tag | categories:read / categories:write |
-| listar_produtos / cadastrar_produto | products:read / products:write |
-| validar_importacao, importar_gastos | expenses:write, accounts:write, products:write, categories:write, imports:read |
+| validar_importacao, importar_gastos | expenses:write, accounts:write, categories:write, imports:read |
 | consultar_gastos, listar_pendencias | expenses:read |
 | atualizar_gasto | expenses:write |
 | consultar_relatorio, comparar_periodos | reports:read |
 | consultar_importacao | imports:read |
 
-Os escopos de escrita de cadastros no fluxo de importação permitem a criação de contas, produtos e tags na confirmação. A validação não cria esses cadastros. Não há ferramenta de SQL ou exclusão permanente. Os parâmetros de consulta usam UUIDs internos. A importação recebe IDs externos textuais. A versão é obrigatória na edição individual.
+Os escopos de escrita de cadastros no fluxo de importação permitem a criação de contas e tags na confirmação. A validação não cria esses cadastros. Não há ferramenta de SQL ou exclusão permanente. Os parâmetros de consulta usam UUIDs internos. A importação recebe IDs externos textuais. A versão é obrigatória na edição individual.
 
 ## Exemplo de validação
 
@@ -45,7 +44,6 @@ Exemplo para teste, sem inserção automática. Envie os seguintes argumentos a 
     "campaign_external_id": "002",
     "campaign_name": "[VENDAS] Exemplo",
     "category": "Vendas",
-    "product_name": "Oferta de teste",
     "amount_minor": 125050,
     "currency": "BRL",
     "tags": ["Exemplo"]
@@ -67,7 +65,7 @@ Exemplo ilustrativo de retorno de `importar_gastos`:
 {"success":true,"import_id":"00000000-0000-4000-8000-000000000003","status":"Concluído","received":1,"created":1,"updated":0,"unchanged":0,"errors":0,"duplicates":0,"pending_classification":0,"totals":{"BRL":125050}}
 ~~~
 
-Para `consultar_relatorio` use `{"from":"2026-11-01","to":"2026-11-30","currency":"BRL","group":"Categoria"}`. A resposta contém `items` e `total_minor`. Para `comparar_periodos` envie também `previous_from` e `previous_to`. Para `consultar_gastos` use `page` a partir de 1 e `page_size` de 1 a 100. Os filtros opcionais `account_id`, `category_id`, `product_id`, `platform`, `tag` e `source` são listas.
+Para `consultar_relatorio` use `{"from":"2026-11-01","to":"2026-11-30","currency":"BRL","group":"Categoria"}`. A resposta contém `items` e `total_minor`. Para `comparar_periodos` envie também `previous_from` e `previous_to`. Para `consultar_gastos` use `page` a partir de 1 e `page_size` de 1 a 100. Os filtros opcionais `account_id`, `category_id`, `platform`, `tag` e `source` são listas.
 
 ## Limites e erros
 

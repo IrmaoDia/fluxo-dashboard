@@ -1,6 +1,6 @@
 import { db, read, workspace, write } from './db'
 import { mutate } from './expenses'
-import { validate, commit, undo } from './imports'
+import { validate, commit, undo, deleteSync } from './imports'
 import { ensure, text, uuid } from '@/lib/domain'
 export async function detail(id: string) {
   const [row] =
@@ -42,6 +42,8 @@ export async function admin(body: Record<string, unknown>) {
       return write('admin', action, (c) => commit(c, uuid.parse(body.id), text.parse(body.key)))
     case 'undo':
       return write('admin', action, (c) => undo(c, uuid.parse(body.id)))
+    case 'deleteSync':
+      return write('admin', action, (c) => deleteSync(c, uuid.parse(body.id)))
     default:
       return write('admin', action, (c) => mutate(c, body))
   }

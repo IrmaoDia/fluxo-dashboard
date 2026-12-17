@@ -65,7 +65,7 @@ export function ImportForm() {
             onClick={() =>
               download(
                 new Blob([
-                  'date;platform;account_external_id;account_name;campaign_external_id;campaign_name;product_name;category;amount_minor;currency;tags\r\n',
+                  'date;platform;account_external_id;account_name;campaign_external_id;campaign_name;category;amount_minor;currency;tags\r\n',
                 ]),
                 'modelo.csv',
               )

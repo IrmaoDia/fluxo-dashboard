@@ -28,8 +28,6 @@ export const scopes = [
   'categories:write',
   'accounts:read',
   'accounts:write',
-  'products:read',
-  'products:write',
   'imports:read',
 ]
 export type Identity = { actor: string; permissions: string[] }
@@ -43,7 +41,6 @@ const filters = {
   currency,
   platform: z.array(uuid).optional(),
   account_id: z.array(uuid).optional(),
-  product_id: z.array(uuid).optional(),
   category_id: z.array(uuid).optional(),
   tag: z.array(uuid).optional(),
   source: z.array(z.enum(['manual', 'arquivo', 'claude_mcp'])).optional(),
@@ -51,7 +48,6 @@ const filters = {
 const importScopes = [
   'expenses:write',
   'accounts:write',
-  'products:write',
   'categories:write',
   'imports:read',
 ]
@@ -105,13 +101,12 @@ export function serverFor(identity: Identity) {
   tool(
     'consultar_estrutura',
     'Descubra os IDs internos, formatos e moedas antes de consultar ou importar gastos.',
-    ['accounts:read', 'products:read', 'categories:read'],
+    ['accounts:read', 'categories:read'],
     {},
     async () => {
-      const { accounts, products, platforms, categories, tags } = await read()
+      const { accounts, platforms, categories, tags } = await read()
       return {
         accounts,
-        products,
         platforms,
         categories,
         tags,
@@ -125,7 +120,6 @@ export function serverFor(identity: Identity) {
   )
   for (const [key, label, scope, create] of [
     ['accounts', 'contas', 'accounts', 'cadastrar_conta'],
-    ['products', 'produtos', 'products', 'cadastrar_produto'],
     ['categories', 'categorias', 'categories', 'criar_categoria'],
     ['tags', 'tags', 'categories', 'criar_tag'],
   ] as const) {
@@ -208,7 +202,6 @@ export function serverFor(identity: Identity) {
       version: z.number().int().positive(),
       amount_minor: amount.optional(),
       category_id: uuid.optional(),
-      product_id: uuid.nullable().optional(),
       campaign_name: text.optional(),
       notes: z.string().max(2000).optional(),
       tag_ids: z.array(uuid).max(30).optional(),

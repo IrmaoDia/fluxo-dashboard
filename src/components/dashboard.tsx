@@ -44,7 +44,7 @@ import {
   report,
 } from '@/lib/finance'
 import { brand } from '@/config/brand'
-import { Choice, Table, usePanel, Category, productName, accountName, platformName } from './shared'
+import { Choice, Table, usePanel, Category, accountName, platformName } from './shared'
 export function Dashboard() {
   const { s, f, fmt, open, filter, date } = usePanel()
   const rows = filterRows(s, s.expenses.filter(active), f),
@@ -186,10 +186,6 @@ export function Dashboard() {
           cols={[
             ['Conta', (a) => a.name],
             ['Plataforma', (a) => find(s.platforms, a.platform_id)!.name],
-            [
-              'Produto',
-              (a) => [...new Set(a.items.map((x) => productName(s, x.product_id)))].join(', '),
-            ],
             ...(['sales', 'warm', 'other', 'total'] as const).map(
               (k, i) =>
                 [
@@ -240,7 +236,6 @@ export function shortCols({ s, date, fmt, open }: Helpers): import('./shared').C
     ],
     ['Conta', (x) => accountName(s, x.account_id)],
     ['Plataforma', (x) => platformName(s, x.account_id)],
-    ['Produto', (x) => productName(s, x.product_id)],
     [
       'Categoria',
       (x) => find(s.categories, x.category_id)!.name,
@@ -390,21 +385,19 @@ export function Evolution({
         <h2>Evolução dos investimentos</h2>
         <div className="tools">
           {!forced && (
-            <Choice
-              value={group}
-              items={['Total', 'Categoria', 'Plataforma', 'Produto']}
-              onChange={setGroup}
-            />
+            <Choice value={group} items={['Total', 'Categoria', 'Plataforma']} onChange={setGroup} />
           )}
           <Choice value={u} items={units} onChange={setUnit} />
-          <div className="segments">
-            <button title="Linhas" className={!bar ? 'on' : ''} onClick={() => setBar(false)}>
-              <ChartSpline />
-            </button>
-            <button title="Barras" className={bar ? 'on' : ''} onClick={() => setBar(true)}>
-              <ChartColumn />
-            </button>
-          </div>
+          {!forced && (
+            <div className="segments">
+              <button title="Linhas" className={!bar ? 'on' : ''} onClick={() => setBar(false)}>
+                <ChartSpline />
+              </button>
+              <button title="Barras" className={bar ? 'on' : ''} onClick={() => setBar(true)}>
+                <ChartColumn />
+              </button>
+            </div>
+          )}
         </div>
       </div>
       <div className="legend">

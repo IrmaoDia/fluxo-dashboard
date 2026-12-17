@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { range, previous, variation, percent, active, today, money, sum } from '@/lib/finance'
 import { Expense } from '@/lib/domain'
-import { read, write } from '@/services/db'
+import { db, read, write } from '@/services/db'
+import { admin } from '@/services/admin'
 import { validate, commit, undo } from '@/services/imports'
 import { saveExpense, saveEntity } from '@/services/expenses'
 import { randomUUID } from 'node:crypto'
@@ -40,6 +41,53 @@ const batch = (id = randomUUID(), amount_minor = 1000000) => ({
 })
 const check = (b: unknown) => write('admin', 'validate', (c) => validate(c, b))
 const send = (id: string, key = randomUUID()) => write('admin', 'commit', (c) => commit(c, id, key))
+const remove = (id: string) => admin({ action: 'deleteSync', id })
+it('apaga a sincronização, restaura o acumulado e permite reimportar', async () => {
+  const key = randomUUID()
+  const input = batch(key, 100)
+  const first = await send((await check(input)).validation_id)
+  const change = batch(key, 200)
+  change.records.push({ ...change.records[0], campaign_external_id: '02' })
+  const next = await check(change)
+  const second = await send(next.validation_id)
+  expect(second.updated).toBe(1)
+  expect(second.created).toBe(1)
+  await expect(remove(first.import_id)).rejects.toThrow(/posteriores/)
+  expect(await remove(second.import_id)).toEqual({ deleted: 1, restored: 1 })
+  const state = await read()
+  const account = state.accounts.find((x) => x.external_id === key)!
+  const rows = state.expenses.filter((x) => x.account_id === account.id)
+  expect(rows.map((x) => x.amount_minor)).toEqual([100])
+  expect(state.batches.some((x) => x.id === second.import_id)).toBe(false)
+  expect(await db()`select id from fluxo.validations where id=${next.validation_id}`).toHaveLength(0)
+  await remove(first.import_id)
+  expect((await read()).expenses.some((x) => x.account_id === account.id)).toBe(false)
+  const reimport = await check(input)
+  expect(reimport.created).toBe(1)
+  const third = await send(reimport.validation_id)
+  await admin({ action: 'undo', id: third.import_id })
+  await remove(third.import_id)
+  expect((await read()).expenses.some((x) => x.account_id === account.id)).toBe(false)
+})
+it('preserva edições posteriores e permite apagar uma prévia inválida', async () => {
+  const key = randomUUID()
+  const input = batch(key)
+  const original = await send((await check(input)).validation_id)
+  const s = await read()
+  const account = s.accounts.find((a) => a.external_id === key)!
+  const row = s.expenses.find((x) => x.account_id === account.id)!
+  await admin({
+    action: 'expense',
+    id: row.id,
+    version: row.version,
+    data: { ...row, amount_minor: 9876 },
+  })
+  await expect(remove(original.import_id)).rejects.toThrow(/posteriores/)
+  const invalid = await check({ ...input, records: [{}] })
+  const [failed] = await db()`select id from fluxo.batches where validation_id=${invalid.validation_id}`
+  await remove(failed.id)
+  expect((await read()).expenses.find((x) => x.id === row.id)?.amount_minor).toBe(9876)
+})
 it('substitui acumulados, preserva correção, rejeita sobreposição e reversão insegura', async () => {
   const id = randomUUID(),
     key = randomUUID()

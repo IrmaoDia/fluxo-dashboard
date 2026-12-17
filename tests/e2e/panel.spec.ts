@@ -13,11 +13,7 @@ test('navegação, cadastros, inclusão, edição, filtros e gráficos', async (
   }
   await p.goto('/')
   await expect(p.locator('.stats')).toBeVisible()
-  await go('Produtos')
-  await button('Novo produto').click()
-  await p.locator('input[name=name]').fill(name)
-  await button('Salvar').click()
-  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await expect(p.getByRole('link', { name: 'Produtos' })).toHaveCount(0)
   await go('Tags')
   await button('Tags').click()
   await button('Nova tag').click()
@@ -28,7 +24,6 @@ test('navegação, cadastros, inclusão, edição, filtros e gráficos', async (
   await button('Nova conta').click()
   await p.locator('input[name=name]').fill(name)
   await p.locator('input[name=external_id]').fill(name)
-  await p.locator('select[name=product_id]').selectOption({ label: name })
   await button('Salvar').click()
   await expect(p.getByRole('dialog')).toHaveCount(0)
   await button('Novo lançamento').click()
@@ -67,8 +62,15 @@ test('rotas e layout responsivo', async ({ page: p }) => {
     expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width)
   }
   await p.getByRole('button', { name: 'Menu', exact: true }).click()
-  await p.getByRole('link', { name: 'Produtos', exact: true }).click()
-  await expect(p.locator('h1')).toHaveText('Produtos')
+  await p.getByRole('link', { name: 'Relatórios', exact: true }).click()
+  await expect(p.locator('h1')).toHaveText('Relatórios')
+  await expect(p.locator('.reports .chart')).toBeVisible()
+  await expect(
+    p.locator('.reports table, .reports .segments, .reports option[value=Tabela]'),
+  ).toHaveCount(0)
+  await expect(
+    p.locator('.reports select option').filter({ hasText: /Gráfico|Tabela|Produto/ }),
+  ).toHaveCount(0)
   for (const path of [
     'contas',
     'relatorios',

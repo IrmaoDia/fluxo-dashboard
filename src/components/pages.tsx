@@ -10,6 +10,7 @@ import {
   History,
   Merge,
   Eye,
+  Trash2,
   Copy,
   Download,
   Upload,
@@ -20,17 +21,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Entity, find, origins, statuses, currencies, State } from '@/lib/domain'
-import {
-  active,
-  filterRows,
-  periods,
-  previous,
-  sum,
-  report,
-  groups,
-  variation,
-  Range,
-} from '@/lib/finance'
+import { active, filterRows, periods, previous, sum, groups, variation, Range } from '@/lib/finance'
 import {
   usePanel,
   Table,
@@ -43,7 +34,6 @@ import {
   categoryName,
   accountName,
   platformName,
-  productName,
 } from './shared'
 import { Evolution } from './dashboard'
 export function Records() {
@@ -104,18 +94,6 @@ export function Records() {
                     </option>
                   ))}
               </select>
-              <select value="" onChange={(e) => bulk({ product_id: e.target.value || null })}>
-                <option value="" disabled>
-                  Vincular produto
-                </option>
-                {s.products
-                  .filter((x) => !x.archived_at)
-                  .map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
-                    </option>
-                  ))}
-              </select>
             </>
           )}
           <button className="btn" disabled={busy} onClick={() => bulk({ archive: !archived })}>
@@ -161,7 +139,6 @@ export function Records() {
           ['Campanha', (x) => x.campaign_name],
           ['Categoria', (x) => categoryName(s, x.category_id), (x) => <Category id={x.category_id} />],
           ['Valor', (x) => x.amount_minor / 100, (x) => fmt(x.amount_minor), 'num'],
-          ['Produto', (x) => productName(s, x.product_id)],
           ['Plataforma', (x) => platformName(s, x.account_id)],
           ['ID da campanha', (x) => x.campaign_external_id || '—'],
           ['ID da conta', (x) => find(s.accounts, x.account_id)!.external_id],
@@ -199,7 +176,6 @@ export function Records() {
 }
 export const titles = {
   categories: 'Categoria',
-  products: 'Produto',
   tags: 'Tag',
   rules: 'Regra',
   accounts: 'Conta',
@@ -234,7 +210,6 @@ export function Catalogs({ initial }: { initial: Entity }) {
     columns.push(
       ['Plataforma', (v) => platformName(s, v.id)],
       ['ID externo', (v) => ('external_id' in v ? v.external_id : '')],
-      ['Produto padrão', (v) => ('product_id' in v ? productName(s, v.product_id) : '')],
       ['Moeda', (v) => ('currency' in v ? v.currency : '')],
     )
   if (key === 'rules')
@@ -353,7 +328,7 @@ export function Catalogs({ initial }: { initial: Entity }) {
             )}
             <button className="btn primary" onClick={() => open({ type: key })}>
               <Plus />
-              {key === 'products' ? 'Novo' : 'Nova'} {name.toLowerCase()}
+              Nova {name.toLowerCase()}
             </button>
           </>
         }
@@ -365,21 +340,18 @@ export function linked(s: State, key: Entity, id: string) {
   return s.expenses.filter(
     (x) =>
       active(x) &&
-      (key === 'products'
-        ? x.product_id === id
-        : key === 'categories'
-          ? x.category_id === id
-          : key === 'accounts'
-            ? x.account_id === id
-            : key === 'platforms'
-              ? find(s.accounts, x.account_id)?.platform_id === id
-              : x.tag_ids.includes(id)),
+      (key === 'categories'
+        ? x.category_id === id
+        : key === 'accounts'
+          ? x.account_id === id
+          : key === 'platforms'
+            ? find(s.accounts, x.account_id)?.platform_id === id
+            : x.tag_ids.includes(id)),
   )
 }
 export function Reports() {
   const { s, f, fmt, date } = usePanel()
   const [g, set] = useState('Mensal'),
-    [view, show] = useState('Tabela'),
     [custom, compare] = useState<Range>()
   const b = g === 'Comparativo' && custom ? custom : previous(f)
   const select = (r: Range) =>
@@ -392,7 +364,6 @@ export function Reports() {
     )
   const rows = select(f),
     other = select(b)
-  const values = report(s, rows, g)
   const a = sum(rows),
     old = sum(other)
   const valid = b.from && b.to && b.from <= b.to
@@ -401,7 +372,6 @@ export function Reports() {
       <div className="toolbar">
         <Choice value={g} onChange={set} items={[...groups]} />
         <div className="row">
-          <Choice value={view} items={['Tabela', 'Gráfico']} onChange={show} />
           <button className="btn" onClick={() => window.print()}>
             <Printer />
             Imprimir / PDF
@@ -430,41 +400,13 @@ export function Reports() {
           </p>
         )}
       </div>
-      {view === 'Tabela' ? (
-        g === 'Comparativo' ? (
-          <Table
-            title="Comparativo"
-            rows={[
-              { name: date(f.from) + ' – ' + date(f.to), value: a },
-              { name: date(b.from) + ' – ' + date(b.to), value: old },
-            ]}
-            cols={[
-              ['Período', (x) => x.name],
-              ['Valor (' + f.currency + ')', (x) => x.value / 100, (x) => fmt(x.value)],
-            ]}
-          />
-        ) : (
-          <Table
-            title="Investimentos"
-            rows={values}
-            cols={[
-              [g, (x) => x.name],
-              ['Lançamentos', (x) => x.count],
-              ['Valor (' + f.currency + ')', (x) => x.amount_minor / 100, (x) => fmt(x.amount_minor)],
-            ]}
-          />
-        )
-      ) : (
-        <Evolution
-          key={g}
-          rows={rows}
-          prev={other}
-          compare={b}
-          forced={
-            ['Mensal', 'Anual', 'Conta', 'Categoria', 'Produto', 'Plataforma'].includes(g) ? g : 'Total'
-          }
-        />
-      )}
+      <Evolution
+        key={g}
+        rows={rows}
+        prev={other}
+        compare={b}
+        forced={['Mensal', 'Anual', 'Conta', 'Categoria', 'Plataforma'].includes(g) ? g : 'Total'}
+      />
     </div>
   )
 }
@@ -506,9 +448,20 @@ export function Syncs() {
           'Ações',
           () => '',
           (v) => (
-            <button title="Detalhes" onClick={() => open({ type: 'batch', id: v.id })}>
-              <Eye />
-            </button>
+            <div className="row">
+              <button title="Detalhes" onClick={() => open({ type: 'batch', id: v.id })}>
+                <Eye />
+              </button>
+              <button
+                className="deleteSync"
+                title="Excluir sincronização"
+                aria-label="Excluir sincronização"
+                disabled={v.status === 'Processando'}
+                onClick={() => open({ type: 'deleteSync', id: v.id })}
+              >
+                <Trash2 />
+              </button>
+            </div>
           ),
           'stickyCell',
         ],

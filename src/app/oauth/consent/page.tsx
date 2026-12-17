@@ -46,7 +46,7 @@ export default async function Consent({
             <h1 id="consent-title">Conectar o Claude?</h1>
             <p className="break-all">{request.email}</p>
             <ul className="my-5 list-disc space-y-2 pl-5">
-              <li>Consultar contas, produtos, gastos, relatórios e importações.</li>
+              <li>Consultar contas, gastos, relatórios e importações.</li>
               <li>Criar cadastros, importar gastos e editar lançamentos.</li>
               <li>Usar seu e-mail e renovar o acesso enquanto a conexão estiver ativa.</li>
             </ul>

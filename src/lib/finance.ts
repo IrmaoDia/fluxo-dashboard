@@ -66,7 +66,6 @@ export type Filter = Range & {
   platform?: string[]
   account_id?: string[]
   category_id?: string[]
-  product_id?: string[]
   source?: string[]
   tag?: string[]
 }
@@ -80,7 +79,7 @@ export function filterRows(s: Catalog, rows: Expense[], f: Filter) {
       (x.granularity !== 'monthly_snapshot' || shift(month(x.date, 1), -1) <= f.to) &&
       (!f.platform?.length || f.platform.includes(accounts.get(x.account_id)!)) &&
       (!f.tag?.length || f.tag.some((t) => x.tag_ids.includes(t))) &&
-      (['account_id', 'product_id', 'category_id', 'source'] as const).every(
+      (['account_id', 'category_id', 'source'] as const).every(
         (k) => !f[k]?.length || f[k]?.includes(x[k] || ''),
       ),
   )
@@ -90,7 +89,6 @@ export const groups = [
   'Anual',
   'Plataforma',
   'Conta',
-  'Produto',
   'Categoria',
   'Operacionais',
   'Histórico',
@@ -109,8 +107,6 @@ export function groupName(s: Catalog, x: Expense, g: string) {
       const a = find(s.accounts, x.account_id)!
       return a.name + ' · ' + a.external_id + ' · ' + find(s.platforms, a.platform_id)?.name
     }
-    case 'Produto':
-      return find(s.products, x.product_id)?.name || 'Sem produto'
     case 'Categoria':
     case 'Operacionais':
       return find(s.categories, x.category_id)?.name || '—'

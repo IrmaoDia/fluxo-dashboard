@@ -103,25 +103,17 @@ async function plan(c: Context, b: Batch, batch?: string, overwrite = false) {
         ),
         'Gasto manual sem ID na mesma data. Revise a possível duplicidade.',
       )
-      const link = async (k: 'products' | 'tags', name: string) => {
-        let v = byName(s[k], name)
-        if (!v) {
-          const data = entities[k].parse({ name })
-          v = batch ? await saveEntity(c, k, data) : { ...data, id: randomUUID(), ...fake }
-          if (!batch) s[k].push(v)
-        }
-        ensure(!v.archived_at, 'Produto ou tag arquivada.')
-        return v.id
-      }
-      const product_id = r.product_name
-        ? await link('products', r.product_name)
-        : (old?.product_id ?? a.product_id)
-      ensure(
-        !product_id || product_id === old?.product_id || !find(s.products, product_id)?.archived_at,
-        'Produto padrão arquivado.',
-      )
       const tags = new Set(old?.tag_ids || [])
-      for (const name of r.tags) tags.add(await link('tags', name))
+      for (const name of r.tags) {
+        let tag = byName(s.tags, name)
+        if (!tag) {
+          const data = entities.tags.parse({ name })
+          tag = batch ? await saveEntity(c, 'tags', data) : { ...data, id: randomUUID(), ...fake }
+          if (!batch) s.tags.push(tag)
+        }
+        ensure(!tag.archived_at, 'Tag arquivada.')
+        tags.add(tag.id)
+      }
       ensure(tags.size <= 30, 'Máximo de 30 tags por lançamento.')
       const manual = !!old?.manual_category && !overwrite
       const supplied = r.category ? byName(s.categories, r.category) : null
@@ -132,13 +124,12 @@ async function plan(c: Context, b: Batch, batch?: string, overwrite = false) {
             ? supplied.id
             : pending
           : s.settings.auto_classify
-            ? classify(s, r.campaign_name, p.id, product_id)
+            ? classify(s, r.campaign_name, p.id)
             : pending
       const data = {
         date,
         account_id: a.id,
         category_id,
-        product_id,
         tag_ids: [...tags],
         campaign_external_id: campaign,
         campaign_name: r.campaign_name,
@@ -284,4 +275,64 @@ export async function undo(c: Context, id: string) {
   }
   await tx`update fluxo.batches set status='Desfeito',updated_at=now() where id=${id} and workspace_id=${workspace}`
   return { count: versions.length }
+}
+
+// write() mantém o workspace bloqueado até a conclusão de toda a operação.
+export async function deleteSync({ tx, s, actor }: Context, id: string) {
+  ensure(actor === 'admin', 'Apenas o administrador pode excluir sincronizações.')
+  const batch = find(s.batches, id)
+  ensure(batch && batch.status !== 'Processando', 'Sincronização indisponível.')
+  const undone = batch.status === 'Desfeito'
+  const revisions = await tx`
+    select r.expense_id, r.before_data is null as created,
+           (r.after_data->>'version')::int as imported, e.version as current_version
+    from fluxo.revisions r join fluxo.expenses e on e.workspace_id=r.workspace_id and e.id=r.expense_id
+    where r.workspace_id=${workspace} and r.batch_id=${id}
+    for update of e`
+  const created = revisions.filter((r) => r.created).map((r) => r.expense_id)
+  const updated = revisions.length - created.length
+  ensure(
+    created.length === batch.summary.created && updated === batch.summary.updated,
+    'Histórico incompleto. Nenhum dado foi excluído.',
+  )
+  ensure(
+    revisions.every((r) => r.current_version === r.imported + (undone ? 1 : 0)),
+    'Há alterações posteriores. Exclua primeiro a sincronização mais recente desses lançamentos. Nenhum dado foi excluído.',
+  )
+
+  // Restaura o estado exato anterior, inclusive a versão, para permitir excluir lotes em ordem inversa.
+  if (updated) {
+    const restored = await tx`
+      update fluxo.expenses e set
+        campaign_name=p.campaign_name, category_id=p.category_id, product_id=p.product_id,
+        tag_ids=p.tag_ids, amount_minor=p.amount_minor, source=p.source, notes=p.notes,
+        manual_category=p.manual_category, version=p.version, updated_at=p.updated_at,
+        archived_at=p.archived_at, draft=p.draft
+      from fluxo.revisions r
+      cross join lateral jsonb_populate_record(null::fluxo.expenses,r.before_data) p
+      where r.workspace_id=${workspace} and r.batch_id=${id} and r.before_data is not null
+        and e.workspace_id=r.workspace_id and e.id=r.expense_id and p.id=e.id`
+    ensure(restored.count === updated, 'Não foi possível restaurar os valores anteriores.')
+  }
+  if (undone) {
+    const reversal = await tx`
+      delete from fluxo.revisions u using fluxo.revisions r
+      where r.workspace_id=${workspace} and r.batch_id=${id} and u.workspace_id=r.workspace_id
+        and u.expense_id=r.expense_id and u.batch_id is null and u.actor='admin'
+        and (u.after_data->>'version')::int=(r.after_data->>'version')::int+1`
+    ensure(reversal.count === revisions.length, 'Não foi possível conferir a reversão anterior.')
+  }
+  await tx`delete from fluxo.revisions where workspace_id=${workspace} and batch_id=${id}`
+  if (created.length) {
+    const removed =
+      await tx`delete from fluxo.expenses where workspace_id=${workspace} and id in ${tx(created)}`
+    ensure(removed.count === created.length, 'Não foi possível excluir todos os lançamentos.')
+  }
+  const [removed] =
+    await tx`delete from fluxo.batches where workspace_id=${workspace} and id=${id} returning validation_id`
+  ensure(removed, 'Sincronização não encontrada.')
+  const validation =
+    await tx`delete from fluxo.validations where workspace_id=${workspace} and id=${removed.validation_id}`
+  ensure(validation.count === 1, 'Não foi possível excluir a prévia da sincronização.')
+  return { deleted: created.length, restored: updated }
 }

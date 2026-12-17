@@ -12,6 +12,7 @@ import { shortCols } from './dashboard'
 import { options } from './panel'
 import { pages } from '@/config/pages'
 import { ImportForm, HistoryDrawer } from './import'
+import { ExpenseDate } from './expense-date'
 function fields(e: FormEvent<HTMLFormElement>) {
   e.preventDefault()
   return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
@@ -79,7 +80,6 @@ function EntityForm({ modal: m }: { modal: Modal }) {
         const d = fields(e)
         const data = {
           ...d,
-          product_id: d.product_id || null,
           platform_id: d.platform_id || null,
           priority: Number(d.priority),
           enabled: !!d.enabled,
@@ -126,15 +126,6 @@ function EntityForm({ modal: m }: { modal: Modal }) {
               required={account}
               blank={rule ? 'Todas' : undefined}
               value={v.platform_id}
-            />
-          </label>
-          <label>
-            {account ? 'Produto padrão' : 'Produto'}
-            <Select
-              items={s.products}
-              name="product_id"
-              value={v.product_id}
-              blank={account ? 'Sem produto' : 'Todos'}
             />
           </label>
         </>
@@ -219,7 +210,6 @@ function ExpenseForm({ id }: { id?: string }) {
   const { s, save, f, open, fmt } = usePanel(),
     old = find(s.expenses, id)
   const [account, choose] = useState(old?.account_id || ''),
-    [product, link] = useState(old?.product_id || ''),
     [tags, tag] = useState(old?.tag_ids || []),
     [currency, change] = useState<string>(old?.currency || f.currency)
   const [value, amount] = useState(old?.amount_minor || 0),
@@ -229,10 +219,9 @@ function ExpenseForm({ id }: { id?: string }) {
   const accountChange = (id: string) => {
     choose(id)
     const a = find(s.accounts, id)
-    link(a?.product_id || '')
     change(a?.currency || f.currency)
   }
-  const add = (type: 'accounts' | 'products' | 'tags', done: (id: string) => void) => (
+  const add = (type: 'accounts' | 'tags', done: (id: string) => void) => (
     <button type="button" className="textBtn" onClick={() => open({ type, done })}>
       <Plus />
       {titles[type]}
@@ -254,7 +243,6 @@ function ExpenseForm({ id }: { id?: string }) {
             date: monthly ? d.date + '-01' : d.date,
             granularity: monthly ? 'monthly_snapshot' : 'daily_campaign',
             account_id: account,
-            product_id: product || null,
             category_id: d.category_id || null,
             tag_ids: tags,
             amount_minor: value,
@@ -272,16 +260,7 @@ function ExpenseForm({ id }: { id?: string }) {
             <option value="m">Mensal</option>
           </select>
         </label>
-        <label>
-          {monthly ? 'Competência' : 'Data do gasto'}
-          <input
-            key={String(monthly)}
-            name="date"
-            type={monthly ? 'month' : 'date'}
-            required
-            defaultValue={(old?.date || now).slice(0, monthly ? 7 : 10)}
-          />
-        </label>
+        <ExpenseDate monthly={monthly} initial={old?.date || now} today={now} />
       </div>
       <div>
         <div className="between">Conta de anúncios{add('accounts', accountChange)}</div>
@@ -297,19 +276,6 @@ function ExpenseForm({ id }: { id?: string }) {
             .map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name} · {find(s.platforms, a.platform_id)?.name} · {a.external_id}
-              </option>
-            ))}
-        </select>
-      </div>
-      <div>
-        <div className="between">Produto{add('products', link)}</div>
-        <select aria-label="Produto" value={product} onChange={(e) => link(e.target.value)}>
-          <option value="">Sem produto</option>
-          {s.products
-            .filter((p) => !p.archived_at || p.id === product)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
               </option>
             ))}
         </select>
@@ -470,7 +436,7 @@ function SearchForm() {
     <div className="stack">
       <input
         autoFocus
-        placeholder="Páginas, campanhas, contas, produtos..."
+        placeholder="Páginas, campanhas, contas..."
         value={q}
         onChange={(e) => set(e.target.value)}
       />
@@ -483,7 +449,7 @@ function SearchForm() {
           </Link>
         ))}
       {q &&
-        (['accounts', 'products', 'tags', 'categories', 'expense'] as const).flatMap((k) =>
+        (['accounts', 'tags', 'categories', 'expense'] as const).flatMap((k) =>
           (k === 'expense' ? s.expenses : s[k])
             .filter((v) => !v.archived_at && matches('name' in v ? v.name : v.campaign_name))
             .slice(0, 6)
@@ -494,6 +460,46 @@ function SearchForm() {
               </button>
             )),
         )}
+    </div>
+  )
+}
+function DeleteSync({ id }: { id?: string }) {
+  const { s, save, close, busy, time, date } = usePanel()
+  const batch = find(s.batches, id)
+  if (!batch) return <p>Esta sincronização já foi excluída.</p>
+  const { created, updated } = batch.summary
+  return (
+    <div className="stack">
+      <p>
+        <strong>{batch.platform}</strong> · {time(batch.created_at)}
+      </p>
+      <p>
+        Período de {date(batch.period_start)} a {date(batch.period_end)}.
+      </p>
+      <p>O Fluxo vai apagar esta sincronização e sua prévia do banco de dados.</p>
+      {!!created && (
+        <p>
+          Lançamentos criados pelo lote que serão excluídos: <strong>{created}</strong>
+        </p>
+      )}
+      {!!updated && (
+        <p>
+          Lançamentos que voltarão aos valores anteriores: <strong>{updated}</strong>
+        </p>
+      )}
+      <p>Contas, tags e lançamentos inalterados serão mantidos. Esta exclusão é permanente.</p>
+      <footer className="row">
+        <button className="btn" disabled={busy} onClick={close}>
+          Cancelar
+        </button>
+        <button
+          className="btn destructive"
+          disabled={busy}
+          onClick={() => save({ action: 'deleteSync', id })}
+        >
+          {busy ? 'Excluindo…' : 'Excluir sincronização'}
+        </button>
+      </footer>
     </div>
   )
 }
@@ -511,6 +517,7 @@ export function Forms({ modal: m }: { modal: Modal }) {
     copy: 'Duplicar estrutura mensal',
     setup: 'Configurar o Claude',
     batch: 'Detalhes da importação',
+    deleteSync: 'Excluir sincronização?',
     history: 'Histórico de alterações',
     import: 'Importar lançamentos',
     detail: m.key
@@ -525,8 +532,7 @@ export function Forms({ modal: m }: { modal: Modal }) {
       <Dialog.Title>
         {key in titlesMap
           ? titlesMap[key as keyof typeof titlesMap]
-          : (m.id ? 'Editar ' : key === 'products' ? 'Novo ' : 'Nova ') +
-            titles[key as Entity].toLowerCase()}
+          : (m.id ? 'Editar ' : 'Nova ') + titles[key as Entity].toLowerCase()}
       </Dialog.Title>
       {key in entities ? (
         <EntityForm modal={m} />
@@ -540,6 +546,8 @@ export function Forms({ modal: m }: { modal: Modal }) {
         <Details modal={m} />
       ) : key === 'import' ? (
         <ImportForm />
+      ) : key === 'deleteSync' ? (
+        <DeleteSync id={m.id} />
       ) : key === 'history' || key === 'batch' ? (
         <HistoryDrawer modal={m} />
       ) : key === 'setup' ? (
@@ -614,7 +622,7 @@ export function Forms({ modal: m }: { modal: Modal }) {
         <form
           onSubmit={(e) => {
             const d = fields(e)
-            set(categoryName(s, classify(s, d.name, d.platform, d.product || null)))
+            set(categoryName(s, classify(s, d.name, d.platform)))
           }}
         >
           <label>
@@ -624,10 +632,6 @@ export function Forms({ modal: m }: { modal: Modal }) {
           <label>
             Plataforma
             <Select name="platform" items={s.platforms} />
-          </label>
-          <label>
-            Produto
-            <Select name="product" blank="Sem produto" items={s.products} />
           </label>
           <button className="btn primary">Testar classificação</button>
           {test && <h2>{test}</h2>}

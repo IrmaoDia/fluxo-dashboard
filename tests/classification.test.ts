@@ -20,17 +20,16 @@ it('testa regras com escopo, empate e prioridade', async () => {
     enabled: true,
     ignore_case: true,
     platform_id: p,
-    product_id: null,
     created_at: '',
     updated_at: '',
   }
   s.rules = [rule]
-  expect(classify(s, '[vendas] curso', p, null)).toBe(a)
-  expect(classify(s, '[vendas] curso', 'outra', null)).toBe(pending)
+  expect(classify(s, '[vendas] curso', p)).toBe(a)
+  expect(classify(s, '[vendas] curso', 'outra')).toBe(pending)
   s.rules.push({ ...rule, category_id: b })
-  expect(classify(s, '[vendas] curso', p, null)).toBe(pending)
+  expect(classify(s, '[vendas] curso', p)).toBe(pending)
   s.rules[1].priority = 6
-  expect(classify(s, '[vendas] curso', p, null)).toBe(b)
+  expect(classify(s, '[vendas] curso', p)).toBe(b)
 })
 it('rejeita lote inválido inteiro e mantém alterações de origem fora da base', async () => {
   const id = randomUUID(),

@@ -25,6 +25,10 @@ Para usar Supabase, guarde o arquivo local fora da pasta, configure um novo `.en
 4. Ajuste o período e a moeda no painel. Os totais separam BRL, USD e EUR. Em **Relatórios** use Imprimir / PDF para salvar via diálogo do navegador. Gastos operacionais abrangem o conjunto de gastos fora de vendas.
 5. Para enviar gastos pelo Claude, consulte [a configuração do conector](docs/CLAUDE_SETUP.md). Nenhuma chave da API Anthropic é necessária.
 
+## Histórico de sincronizações
+
+O lote mais recente aparece primeiro. Abra os detalhes para conferir os dados. **Desfazer importação** mantém o histórico e arquiva os lançamentos criados. **Excluir sincronização** pede confirmação e apaga definitivamente o lote, sua prévia e os lançamentos criados por ele. Os lançamentos atualizados voltam aos valores anteriores. Contas e tags são preservadas. Se houver uma edição posterior em um dos lançamentos afetados, a exclusão inteira é bloqueada.
+
 ## Estrutura e tecnologias
 
 - `src/app` reúne App Router, handlers do painel, MCP e metadados.
