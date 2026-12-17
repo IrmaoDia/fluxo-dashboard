@@ -1,6 +1,6 @@
 # Publicação privada e MCP por HTTPS
 
-O painel usa Supabase Auth para o login e PostgreSQL para os dados. O conector MCP é opcional e requer um projeto Vercel separado.
+O painel usa Supabase Auth para o login e PostgreSQL para os dados. O Claude pode usar `/api/mcp` no mesmo projeto Vercel em modo `private`. Se a infraestrutura bloquear chamadas externas, use um projeto separado para o MCP.
 
 ## Supabase
 
@@ -22,9 +22,9 @@ Use Node 24, preset Next.js, instalação com `npm ci` e build `npm run build`. 
 | --- | --- | --- |
 | FLUXO_MODE | private | mcp |
 | APP_URL | Origem HTTPS exata do painel sem barra final | Mesma origem do painel |
-| NEXT_PUBLIC_SUPABASE_URL | URL HTTPS do projeto Supabase | Dispensável |
+| NEXT_PUBLIC_SUPABASE_URL | URL HTTPS do projeto Supabase | Mesma URL com OAuth Supabase |
 | NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Chave pública do mesmo projeto | Dispensável |
-| SUPABASE_ADMIN_ID | User UID do administrador | Dispensável |
+| SUPABASE_ADMIN_ID | User UID do administrador | Mesmo UID com OAuth Supabase |
 | DATABASE_URL | Pooler do projeto | Mesmo pooler |
 | MCP_RESOURCE | URL HTTPS canônica até /api/mcp | Mesmo valor |
 | OAUTH_ISSUER, OAUTH_JWKS_URL | Dados do provedor | Mesmos valores |

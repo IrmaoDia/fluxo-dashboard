@@ -3,7 +3,8 @@ import { GET, POST } from '@/app/api/admin/route'
 
 const getUser = vi.hoisted(() => vi.fn())
 vi.mock('next/headers', () => ({ cookies: async () => ({}) }))
-vi.mock('@/utils/supabase/server', () => ({ createClient: () => ({ auth: { getUser } }) }))
+const getClaims = vi.hoisted(() => vi.fn())
+vi.mock('@/utils/supabase/server', () => ({ createClient: () => ({ auth: { getUser, getClaims } }) }))
 vi.mock('@/utils/supabase/config', () => ({ authConfigured: () => true }))
 
 const site = 'https://painel.test'
@@ -20,10 +21,12 @@ beforeEach(() => {
   vi.stubEnv('SUPABASE_ADMIN_ID', admin.id)
   vi.stubEnv('APP_URL', site)
   getUser.mockResolvedValue({ data: { user: admin }, error: null })
+  getClaims.mockResolvedValue({ data: { claims: { sub: admin.id, aud: 'authenticated' } } })
 })
 afterEach(() => {
   vi.unstubAllEnvs()
   getUser.mockReset()
+  getClaims.mockReset()
 })
 it('exige uma sessão válida para consultar e exportar dados', async () => {
   getUser.mockResolvedValue({ data: { user: null }, error: new Error('expired') })
@@ -47,6 +50,12 @@ it('não permite outros domínios, POST externo ou produção sem administrador'
   vi.stubEnv('SUPABASE_ADMIN_ID', '')
   expect((await GET(request())).status).toBe(403)
   expect(getUser).not.toHaveBeenCalled()
+})
+it('impede que um token delegado ao Claude abra o painel do administrador', async () => {
+  getClaims.mockResolvedValue({
+    data: { claims: { sub: admin.id, aud: 'authenticated', client_id: 'claude' } },
+  })
+  expect((await POST(request('POST'))).status).toBe(403)
 })
 it('permite que o administrador autenticado consulte o banco isolado', async () => {
   const result = await GET(request())

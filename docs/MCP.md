@@ -8,6 +8,8 @@ O servidor anuncia metadados RFC 9728 em `/.well-known/oauth-protected-resource/
 
 A autorização OAuth com PKCE S256 ocorre entre o cliente e o provedor. O Fluxo valida assinatura RS256 ou ES256 via JWKS fixo, emissor, audiência, expiração, emissão, cliente, sujeito autorizado e escopos. Aceita um único usuário administrativo do provedor. O token só é aceito no cabeçalho Bearer. O bloqueio em Integrações recusa o cliente imediatamente. Para invalidar tokens no emissor, revogue também a sessão e a concessão no provedor antes de reativar.
 
+Com Supabase, a descoberta anuncia o escopo padrão `email`. A permissão para as 17 ferramentas depende também da assinatura, da audiência exclusiva do MCP, do cliente Claude cadastrado, da identidade do administrador e do papel `authenticated`. A tabela mostra as permissões internas. Com um emissor externo, elas vêm dos escopos do token.
+
 | Ferramentas | Escopos |
 | --- | --- |
 | consultar_estrutura | accounts:read, categories:read, products:read |

@@ -31,6 +31,9 @@ export function db() {
 export const resource = () =>
   process.env.MCP_RESOURCE ||
   (process.env.APP_URL || 'http://127.0.0.1:3000').replace(/\/$/, '') + '/api/mcp'
+export const supabaseOAuth = () =>
+  Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+  process.env.OAUTH_ISSUER === process.env.NEXT_PUBLIC_SUPABASE_URL + '/auth/v1'
 export const configured = () =>
   Boolean(
     process.env.OAUTH_ISSUER &&
@@ -62,7 +65,13 @@ export async function snapshot(tx: Tx, write = false): Promise<State> {
     batches,
     version: String(w.version),
     settings: w.settings,
-    integration: { url: resource(), configured: configured(), last: w.last_call, revoked: w.revoked },
+    integration: {
+      url: resource(),
+      configured: configured(),
+      last: w.last_call,
+      revoked: w.revoked,
+      clientId: configured() && supabaseOAuth() ? process.env.OAUTH_CLIENT_ID : undefined,
+    },
   }
 }
 export const read = () => db().begin('isolation level repeatable read read only', (tx) => snapshot(tx))

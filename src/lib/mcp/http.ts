@@ -1,7 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
 import { createHash } from 'node:crypto'
-import { configured, db, workspace, audit, resource } from '@/services/db'
+import { configured, db, workspace, audit, resource, supabaseOAuth } from '@/services/db'
 import { limitedBody } from '@/services/admin'
 import { scopes, serverFor, required } from './tools'
 let remote: ReturnType<typeof createRemoteJWKSet>
@@ -10,12 +10,14 @@ const cors = {
   'Access-Control-Expose-Headers': 'WWW-Authenticate',
   'Cache-Control': 'no-store',
 }
+// Supabase só aceita escopos padrão. O Fluxo atribui permissões ao cliente registrado.
+const advertisedScopes = () => (supabaseOAuth() ? ['email'] : scopes)
 export function metadata() {
   return Response.json(
     {
       resource: resource(),
       authorization_servers: configured() ? [process.env.OAUTH_ISSUER] : [],
-      scopes_supported: scopes,
+      scopes_supported: advertisedScopes(),
       bearer_methods_supported: ['header'],
     },
     { headers: cors, status: configured() ? 200 : 503 },
@@ -24,7 +26,8 @@ export function metadata() {
 function deny(status: number, permissions = scopes) {
   const endpoint = new URL(resource())
   const metadata = endpoint.origin + '/.well-known/oauth-protected-resource' + endpoint.pathname
-  const challenge = `Bearer resource_metadata="${metadata}", scope="${permissions.join(' ')}"${status === 403 ? ', error="insufficient_scope"' : ''}`
+  const requested = supabaseOAuth() ? advertisedScopes() : permissions
+  const challenge = `Bearer resource_metadata="${metadata}", scope="${requested.join(' ')}"${status === 403 ? ', error="insufficient_scope"' : ''}`
   return Response.json(
     {
       error:
@@ -75,9 +78,20 @@ export async function mcp(req: Request, keys?: JWTVerifyGetKey) {
       payload.iat! > Date.now() / 1000 + 30
     )
       return deny(403)
-    permissions = String(payload.scope || '')
-      .split(' ')
-      .filter((s) => scopes.includes(s))
+    const granted = String(payload.scope || '').split(' ')
+    if (supabaseOAuth()) {
+      if (
+        payload.client_id !== process.env.OAUTH_CLIENT_ID ||
+        payload.sub !== process.env.SUPABASE_ADMIN_ID ||
+        payload.role !== 'authenticated' ||
+        payload.is_anonymous === true ||
+        !granted.includes('email')
+      )
+        return deny(403)
+      permissions = scopes
+    } else {
+      permissions = granted.filter((s) => scopes.includes(s))
+    }
     if (!permissions.length) return deny(403)
     actor =
       'oauth:' +

@@ -59,7 +59,13 @@ const allowed = (identity: Identity, list: string[]) =>
   list.every((p) => identity.permissions.includes(p))
 export const required: Record<string, string[]> = {}
 export function serverFor(identity: Identity) {
-  const server = new McpServer({ name: brand.name, version: '0.1.0' })
+  const server = new McpServer(
+    { name: brand.name, version: '0.1.0' },
+    {
+      instructions:
+        'Antes de importar, use validar_importacao e apresente o período, os totais por moeda, as contas e as pendências. Aguarde confirmação explícita do usuário antes de importar, alterar gastos ou criar cadastros.',
+    },
+  )
   const { actor } = identity
   function tool<T extends z.ZodRawShape>(
     name: string,
@@ -165,7 +171,7 @@ export function serverFor(identity: Identity) {
   )
   tool(
     'importar_gastos',
-    'Confirme a prévia após revisão. Repita o mesmo identificador e chave em tentativas do mesmo envio.',
+    'Somente após aprovação explícita do usuário para a prévia apresentada. Repita o mesmo identificador e chave em tentativas do mesmo envio.',
     importScopes,
     { validation_id: uuid, idempotency_key: text },
     async (data) =>

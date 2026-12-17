@@ -150,7 +150,13 @@ export type State = Catalog & {
   settings: z.infer<typeof settings>
   batches: Sync[]
   version: string
-  integration: { url: string; configured: boolean; last: string | null; revoked: boolean }
+  integration: {
+    url: string
+    configured: boolean
+    last: string | null
+    revoked: boolean
+    clientId?: string
+  }
 }
 export class Problem extends Error {}
 export function ensure(ok: unknown, message: string): asserts ok {

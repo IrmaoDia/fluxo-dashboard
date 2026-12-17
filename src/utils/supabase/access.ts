@@ -25,5 +25,8 @@ export async function panelAccess(headers: Headers, method = 'GET') {
   } = await supabase.auth.getUser()
   if (error || !user) return 'login'
   if (user.is_anonymous || !user.email_confirmed_at || user.id !== admin) return 'denied'
+  const { data } = await supabase.auth.getClaims()
+  if (data?.claims.sub !== admin || data.claims.aud !== 'authenticated' || data.claims.client_id)
+    return 'denied'
   return process.env.DATABASE_URL ? 'admin' : 'database'
 }

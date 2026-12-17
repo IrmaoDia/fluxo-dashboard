@@ -2,7 +2,19 @@
 
 O Claude acessa servidores remotos pela infraestrutura da Anthropic. O endereço local do painel serve apenas para desenvolvimento. É necessário um domínio HTTPS alcançável pelo conector, um provedor OAuth e um projeto de banco configurado. Não é preciso uma chave da API da Anthropic. Consulte o [guia oficial dos conectores personalizados](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
 
-## Autorizar um único administrador
+## Supabase e Claude
+
+Para um painel já configurado, abra **Integrações → Configurar integração**. Copie a URL e o ID para o Claude, escolha **OAuth → Seu próprio cliente OAuth** e deixe o segredo vazio. Entre no painel durante a conexão e confira as permissões antes de autorizar.
+
+### Configuração inicial do administrador
+
+1. Em Supabase Auth, configure Site URL com a origem HTTPS do painel. Ative o servidor OAuth, use `/oauth/consent` como caminho de autorização e mantenha o registro dinâmico desligado.
+2. Registre um cliente público exclusivo para o Claude, com PKCE, Authorization Code, Refresh Token e retorno exato `https://claude.ai/api/mcp/auth_callback`. O método de autenticação do cliente é `none`.
+3. Em [mcp-token.sql](../supabase/oauth/mcp-token.sql), substitua `CLIENT_ID` pelo ID do cliente e `RESOURCE_URL` pela URL completa do MCP. Execute no banco do Fluxo e habilite a função `fluxo.mcp_token` em Custom Access Token Hook. Se já houver um hook, integre a regra ao existente. O hook atribui a audiência exclusiva do MCP aos tokens do cliente cadastrado.
+4. Na Vercel, defina `MCP_RESOURCE` com a mesma URL do MCP, `OAUTH_CLIENT_ID` com o ID e `OAUTH_SUBJECT` com o mesmo UID de `SUPABASE_ADMIN_ID`. Para `OAUTH_ISSUER`, acrescente `/auth/v1` à URL do Supabase. Para `OAUTH_JWKS_URL`, acrescente `/.well-known/jwks.json` ao emissor. Publique novamente.
+5. Teste primeiro a consulta de estrutura. Peça sempre uma prévia antes de importar. A instrução de confirmação orienta o Claude e a ferramenta exige um lote validado. O servidor não verifica a conversa para confirmar o aceite humano.
+
+## Alternativa com outro provedor OIDC
 
 O caminho previsto é **cliente OAuth próprio pré-registrado**. Um provedor OIDC como Keycloak pode assumir a emissão de tokens e o PKCE. Este roteiro precisa ser confirmado no provedor escolhido. Consulte [o manual administrativo do Keycloak](https://www.keycloak.org/docs/latest/server_admin/index.html) e [os endpoints OIDC](https://www.keycloak.org/securing-apps/oidc-layers).
 

@@ -545,13 +545,30 @@ export function Forms({ modal: m }: { modal: Modal }) {
       ) : key === 'setup' ? (
         <div className="stack">
           <p>
-            1. Publique o endpoint MCP com HTTPS e configure o emissor OAuth, o cliente e o usuário
-            autorizado conforme o guia em docs/CLAUDE_SETUP.md.
+            1. No Claude, abra Conectores, escolha Adicionar conector personalizado e informe a URL
+            abaixo.
           </p>
+          <input
+            aria-label="URL do servidor MCP"
+            readOnly
+            value={s.integration.url}
+            onFocus={(e) => e.target.select()}
+          />
           <p>
-            2. No Claude, abra Conectores, adicione um conector personalizado e cole a URL do servidor.
+            2. Selecione OAuth e depois <strong>Seu próprio cliente OAuth</strong>.
           </p>
-          <p>3. Selecione OAuth, informe o cliente registrado e autorize o acesso.</p>
+          {s.integration.clientId ? (
+            <label>
+              ID do cliente
+              <input readOnly value={s.integration.clientId} onFocus={(e) => e.target.select()} />
+              <small>Deixe o segredo do cliente em branco.</small>
+            </label>
+          ) : (
+            <p>Consulte o administrador para obter o ID do cliente.</p>
+          )}
+          <p>
+            3. Entre no Fluxo, confira as permissões e escolha <strong>Autorizar Claude</strong>.
+          </p>
           <p>
             4. Peça ao Claude para executar consultar_estrutura. A primeira chamada autenticada será
             registrada aqui.
