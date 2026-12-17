@@ -15,8 +15,12 @@ const link = z.discriminatedUnion('action', [
 ])
 
 export async function saveLinks({ tx, s, actor }: Context, input: unknown) {
-  ensure(actor === 'admin', 'Acesso restrito ao administrador.')
   const a = link.parse(input)
+  const owner = s.manager?.id
+  ensure(
+    actor === 'admin' || (owner && a.action === 'portfolio' && s.platforms[0]?.code === 'meta_ads'),
+    'Acesso restrito ao administrador.',
+  )
   const manager = a.action === 'manager'
   const key = manager ? 'manager_id' : 'portfolio_id'
   const member = manager ? find(s.members, a.id) : null
@@ -43,11 +47,20 @@ export async function saveLinks({ tx, s, actor }: Context, input: unknown) {
   let id = a.id
   if (a.action === 'portfolio') {
     if (id) {
-      ensure(find(s.portfolios, id), 'Portfólio não encontrado.')
+      const bm = find(s.portfolios, id)
+      ensure(bm && (!owner || bm.owner_id === owner), 'Portfólio não encontrado.')
+      if (owner) {
+        const [other] =
+          await tx`select 1 from fluxo.accounts where workspace_id=${workspace} and portfolio_id=${id} and manager_id is distinct from ${owner} limit 1`
+        ensure(
+          !other,
+          'Este portfólio também está vinculado a outras contas. Solicite a alteração ao administrador.',
+        )
+      }
       await tx`update fluxo.portfolios set name=${a.name},external_id=${a.external_id} where workspace_id=${workspace} and id=${id}`
     } else {
       const [item] =
-        await tx`insert into fluxo.portfolios(workspace_id,name,external_id) values(${workspace},${a.name},${a.external_id}) returning id`
+        await tx`insert into fluxo.portfolios(workspace_id,name,external_id,owner_id) values(${workspace},${a.name},${a.external_id},${owner ?? null}) returning id`
       id = item.id
     }
   }
@@ -61,41 +74,13 @@ export async function saveLinks({ tx, s, actor }: Context, input: unknown) {
   return { id }
 }
 
-// Deliberadamente não usa o snapshot administrativo. A identidade vem somente da sessão verificada.
-export function personalView(authId: string) {
-  return db().begin('isolation level repeatable read read only', async (tx) => {
-    const [profile] = await tx<
-      {
-        id: string
-        name: string
-        kind: 'gestor' | 'outro'
-        platform: string
-        code: string
-        timezone: string
-      }[]
-    >`
-      select m.id,m.name,m.kind,p.name as platform,p.code,w.settings->>'timezone' as timezone
-      from fluxo.members m join fluxo.platforms p on p.workspace_id=m.workspace_id and p.id=m.platform_id
-      join fluxo.workspaces w on w.id=m.workspace_id
-      where m.auth_id=${uuid.parse(authId)} and m.workspace_id=${workspace}`
-    if (!profile) return null
-    const expenses = await tx<
-      {
-        date: string
-        account: string
-        campaign: string
-        currency: string
-        amount_minor: number
-        granularity: string
-      }[]
-    >`
-      select e.date,a.name as account,e.campaign_name as campaign,e.currency,e.amount_minor,e.granularity
-      from fluxo.expenses e
-      join fluxo.accounts a on a.workspace_id=e.workspace_id and a.id=e.account_id
-      join fluxo.members m on m.workspace_id=a.workspace_id and m.id=a.manager_id and a.platform_id=m.platform_id
-      where e.workspace_id=${workspace} and m.auth_id=${authId} and m.kind='gestor'
-        and e.archived_at is null and not e.draft
-      order by e.date desc,e.created_at desc`
-    return { profile, expenses }
-  })
+export async function memberProfile(authId: string) {
+  if (!uuid.safeParse(authId).success) return null
+  const [profile] = await db()<
+    (import('@/lib/domain').Member & { platform: string; code: string; revoked: boolean })[]
+  >`
+    select m.id,m.name,m.email,m.kind,m.platform_id,m.revoked,p.name as platform,p.code
+    from fluxo.members m join fluxo.platforms p on p.workspace_id=m.workspace_id and p.id=m.platform_id
+    where m.auth_id=${authId} and m.workspace_id=${workspace}`
+  return profile ?? null
 }

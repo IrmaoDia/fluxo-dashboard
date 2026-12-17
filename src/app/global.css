@@ -405,6 +405,15 @@ td button:hover,
   display: grid;
   min-width: 0;
 }
+.managerStart {
+  padding: 16px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.managerStart p {
+  flex: 1 1 320px;
+}
+.user b,
 .workspace b {
   overflow: hidden;
   text-overflow: ellipsis;

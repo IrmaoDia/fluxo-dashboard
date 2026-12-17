@@ -15,8 +15,14 @@ import {
 import { active, month } from '@/lib/finance'
 import { Context, workspace, json } from './db'
 import { overlap, saveExpense, saveEntity } from './expenses'
-const byName = <T extends Base & { name: string }>(items: T[], name: string) =>
-  items.find((x) => x.name.toLowerCase() === name.toLowerCase())
+const byName = <T extends Base & { name: string; owner_id?: string | null }>(
+  items: T[],
+  name: string,
+  owner?: string | null,
+) => {
+  const matches = items.filter((x) => x.name.toLowerCase() === name.toLowerCase())
+  return (owner && matches.find((x) => x.owner_id === owner)) || matches.find((x) => !x.owner_id)
+}
 type Item = {
   index: number
   status: string
@@ -69,7 +75,9 @@ async function plan(c: Context, b: Batch, batch?: string, overwrite = false) {
           currency: r.currency,
           timezone: b.timezone,
         })
-        a = batch ? await saveEntity(c, 'accounts', data) : { ...fake, ...data, id: randomUUID() }
+        a = batch
+          ? await saveEntity(c, 'accounts', data)
+          : { ...fake, ...data, manager_id: s.manager?.id, id: randomUUID() }
         if (!batch) s.accounts.push(a)
       }
       ensure(!a.archived_at, 'Conta arquivada.')
@@ -105,7 +113,7 @@ async function plan(c: Context, b: Batch, batch?: string, overwrite = false) {
       )
       const tags = new Set(old?.tag_ids || [])
       for (const name of r.tags) {
-        let tag = byName(s.tags, name)
+        let tag = byName(s.tags, name, a.manager_id)
         if (!tag) {
           const data = entities.tags.parse({ name })
           tag = batch ? await saveEntity(c, 'tags', data) : { ...data, id: randomUUID(), ...fake }
@@ -116,7 +124,7 @@ async function plan(c: Context, b: Batch, batch?: string, overwrite = false) {
       }
       ensure(tags.size <= 30, 'Máximo de 30 tags por lançamento.')
       const manual = !!old?.manual_category && !overwrite
-      const supplied = r.category ? byName(s.categories, r.category) : null
+      const supplied = r.category ? byName(s.categories, r.category, a.manager_id) : null
       const category_id = manual
         ? old!.category_id
         : r.category
@@ -124,7 +132,7 @@ async function plan(c: Context, b: Batch, batch?: string, overwrite = false) {
             ? supplied.id
             : pending
           : s.settings.auto_classify
-            ? classify(s, r.campaign_name, p.id)
+            ? classify(s, r.campaign_name, p.id, a.manager_id)
             : pending
       const data = {
         date,
@@ -183,7 +191,7 @@ async function plan(c: Context, b: Batch, batch?: string, overwrite = false) {
 export async function validate(c: Context, input: unknown, overwrite = false) {
   const start = Date.now()
   const b = batchSchema.parse(input)
-  ensure(b.source === (c.actor === 'admin' ? 'arquivo' : 'claude_mcp'), 'Origem inválida.')
+  ensure(b.source === (c.actor.startsWith('oauth:') ? 'claude_mcp' : 'arquivo'), 'Origem inválida.')
   const result = await plan(c, b, undefined, overwrite)
   const { tx, s } = c
   const [v] =
@@ -216,6 +224,7 @@ export async function commit(c: Context, id: string, key: string) {
   const [existing] =
     await tx`select * from fluxo.batches where workspace_id=${workspace} and (validation_id=${id} or request_key=${key})`
   if (existing) {
+    ensure(!s.manager || find(s.batches, existing.id), 'Importação indisponível.')
     ensure(
       existing.validation_id === id && existing.request_key === key,
       'Chave ou validação já utilizada em outra operação.',
@@ -256,7 +265,7 @@ export async function commit(c: Context, id: string, key: string) {
 export async function undo(c: Context, id: string) {
   const { tx, s } = c
   const batch = find(s.batches, id)
-  ensure(batch && batch.status.startsWith('Concluído'), 'Importação indisponível.')
+  ensure(batch?.editable && batch.status.startsWith('Concluído'), 'Importação indisponível.')
   const versions =
     await tx`select * from fluxo.revisions where workspace_id=${workspace} and batch_id=${id}`
   for (const v of versions) {
@@ -279,9 +288,9 @@ export async function undo(c: Context, id: string) {
 
 // write() mantém o workspace bloqueado até a conclusão de toda a operação.
 export async function deleteSync({ tx, s, actor }: Context, id: string) {
-  ensure(actor === 'admin', 'Apenas o administrador pode excluir sincronizações.')
+  ensure(actor === 'admin' || actor === `gestor:${s.manager?.id}`, 'Acesso negado.')
   const batch = find(s.batches, id)
-  ensure(batch && batch.status !== 'Processando', 'Sincronização indisponível.')
+  ensure(batch?.editable && batch.status !== 'Processando', 'Sincronização indisponível.')
   const undone = batch.status === 'Desfeito'
   const revisions = await tx`
     select r.expense_id, r.before_data is null as created,
@@ -289,6 +298,11 @@ export async function deleteSync({ tx, s, actor }: Context, id: string) {
     from fluxo.revisions r join fluxo.expenses e on e.workspace_id=r.workspace_id and e.id=r.expense_id
     where r.workspace_id=${workspace} and r.batch_id=${id}
     for update of e`
+  if (s.manager)
+    ensure(
+      revisions.every((r) => find(s.expenses, r.expense_id)),
+      'Sincronização indisponível.',
+    )
   const created = revisions.filter((r) => r.created).map((r) => r.expense_id)
   const updated = revisions.length - created.length
   ensure(
@@ -318,7 +332,7 @@ export async function deleteSync({ tx, s, actor }: Context, id: string) {
     const reversal = await tx`
       delete from fluxo.revisions u using fluxo.revisions r
       where r.workspace_id=${workspace} and r.batch_id=${id} and u.workspace_id=r.workspace_id
-        and u.expense_id=r.expense_id and u.batch_id is null and u.actor='admin'
+        and u.expense_id=r.expense_id and u.batch_id is null and (u.actor='admin' or u.actor like 'gestor:%')
         and (u.after_data->>'version')::int=(r.after_data->>'version')::int+1`
     ensure(reversal.count === revisions.length, 'Não foi possível conferir a reversão anterior.')
   }

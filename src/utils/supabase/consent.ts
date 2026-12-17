@@ -11,7 +11,7 @@ export function claudeRedirect(value: string) {
   return url.searchParams.has('code') || url.searchParams.has('error') ? url.href : null
 }
 
-export async function consentRequest(id: unknown) {
+export async function consentRequest(id: unknown, userId = process.env.SUPABASE_ADMIN_ID) {
   if (
     typeof id !== 'string' ||
     !/^[A-Za-z0-9_-]{20,128}$/.test(id) ||
@@ -33,7 +33,7 @@ export async function consentRequest(id: unknown) {
     data.authorization_id !== id ||
     data.client.id !== process.env.OAUTH_CLIENT_ID ||
     data.redirect_uri !== callback ||
-    data.user.id !== process.env.SUPABASE_ADMIN_ID ||
+    data.user.id !== userId ||
     !scopes.includes('email') ||
     scopes.some((scope) => !['email', 'openid', 'offline_access'].includes(scope))
   )

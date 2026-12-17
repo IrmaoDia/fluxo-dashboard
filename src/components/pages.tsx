@@ -199,6 +199,7 @@ export function Catalogs({ initial }: { initial: Entity }) {
   )
   const rows = items.map((v) => ({ ...v, rows: linked(s, key, v.id) }))
   type Row = (typeof rows)[number]
+  const editable = (v: Row) => !s.manager || key === 'accounts' || v.owner_id === s.manager.id
   const name = titles[key]
   const columns: Col<Row>[] = [
     [
@@ -207,9 +208,13 @@ export function Catalogs({ initial }: { initial: Entity }) {
       (v) => <Pill color={'color' in v ? v.color : undefined}>{'name' in v ? v.name : v.pattern}</Pill>,
     ],
   ]
+  if (key === 'accounts' && !s.manager)
+    columns.push([
+      'Gestor',
+      (v) => find(s.members, find(s.accounts, v.id)?.manager_id)?.name || 'Sem gestor',
+    ])
   if (key === 'accounts')
     columns.push(
-      ['Gestor', (v) => find(s.members, find(s.accounts, v.id)?.manager_id)?.name || 'Sem gestor'],
       ['Portfólio', (v) => find(s.portfolios, find(s.accounts, v.id)?.portfolio_id)?.name || '—'],
       ['Plataforma', (v) => platformName(s, v.id)],
       ['ID externo', (v) => ('external_id' in v ? v.external_id : '')],
@@ -256,15 +261,19 @@ export function Catalogs({ initial }: { initial: Entity }) {
               <Eye />
             </button>
           )}
-          <button title="Editar" onClick={() => open({ type: key, id: v.id })}>
-            <Pencil />
-          </button>
-          {key === 'categories' && !v.role && !v.archived_at && (
+          {editable(v) ? (
+            <button title="Editar" onClick={() => open({ type: key, id: v.id })}>
+              <Pencil />
+            </button>
+          ) : (
+            <small>Somente leitura</small>
+          )}
+          {editable(v) && key === 'categories' && !v.role && !v.archived_at && (
             <button title="Mesclar" onClick={() => open({ type: 'merge', id: v.id })}>
               <Merge />
             </button>
           )}
-          {v.role !== 'pending' && (
+          {editable(v) && v.role !== 'pending' && (
             <button
               title={v.archived_at ? 'Restaurar' : 'Arquivar'}
               onClick={() => {
@@ -455,15 +464,17 @@ export function Syncs() {
               <button title="Detalhes" onClick={() => open({ type: 'batch', id: v.id })}>
                 <Eye />
               </button>
-              <button
-                className="deleteSync"
-                title="Excluir sincronização"
-                aria-label="Excluir sincronização"
-                disabled={v.status === 'Processando'}
-                onClick={() => open({ type: 'deleteSync', id: v.id })}
-              >
-                <Trash2 />
-              </button>
+              {v.editable && (
+                <button
+                  className="deleteSync"
+                  title="Excluir sincronização"
+                  aria-label="Excluir sincronização"
+                  disabled={v.status === 'Processando'}
+                  onClick={() => open({ type: 'deleteSync', id: v.id })}
+                >
+                  <Trash2 />
+                </button>
+              )}
             </div>
           ),
           'stickyCell',
@@ -499,7 +510,7 @@ export function Integrations() {
       <div className="heading">
         <h2>Claude</h2>
         <Pill color={last && !revoked ? 'green' : 'orange'}>
-          {revoked
+          {revoked && configured
             ? 'Acesso revogado'
             : !configured
               ? 'Não configurado'
@@ -508,6 +519,12 @@ export function Integrations() {
                 : 'Aguardando autorização'}
         </Pill>
       </div>
+      {s.manager && (
+        <p>
+          Esta conexão acessa apenas suas contas.{' '}
+          {configured && revoked && 'Ative o acesso pessoal antes de configurar o conector no Claude.'}
+        </p>
+      )}
       <p>Consulte relatórios e envie gastos com o conector MCP do {brand.name}.</p>
       <label>
         URL do servidor MCP
@@ -528,9 +545,11 @@ export function Integrations() {
         </div>
       </label>
       <div className="row">
-        <button className="btn primary" onClick={() => open({ type: 'setup' })}>
-          Configurar integração
-        </button>
+        {!(s.manager && configured && revoked) && (
+          <button className="btn primary" onClick={() => open({ type: 'setup' })}>
+            Configurar integração
+          </button>
+        )}
         <button className="btn" onClick={check}>
           <RefreshCw />
           Testar servidor
@@ -543,7 +562,7 @@ export function Integrations() {
                 save({ action: 'revoke', value: !revoked }, false)
             }}
           >
-            {revoked ? 'Reativar acesso' : 'Revogar acesso'}
+            {revoked ? (s.manager ? 'Ativar acesso pessoal' : 'Reativar acesso') : 'Revogar acesso'}
           </button>
         )}
       </div>

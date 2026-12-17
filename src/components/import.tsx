@@ -178,17 +178,19 @@ export function HistoryDrawer({ modal: m }: { modal: Modal }) {
           ['Erro', (x) => x.error || '—'],
         ]}
       />
-      {result.status.startsWith('Concluído') && !!(result.summary.created + result.summary.updated) && (
-        <button
-          className="btn"
-          onClick={() => {
-            if (confirm('Desfazer os valores desta importação? Novos lançamentos serão arquivados.'))
-              save({ action: 'undo', id: m.id })
-          }}
-        >
-          Desfazer importação
-        </button>
-      )}
+      {result.editable &&
+        result.status.startsWith('Concluído') &&
+        !!(result.summary.created + result.summary.updated) && (
+          <button
+            className="btn"
+            onClick={() => {
+              if (confirm('Desfazer os valores desta importação? Novos lançamentos serão arquivados.'))
+                save({ action: 'undo', id: m.id })
+            }}
+          >
+            Desfazer importação
+          </button>
+        )}
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { Modal, Table, usePanel, categoryName } from './shared'
 import { linked, titles } from './pages'
 import { shortCols } from './dashboard'
 import { ManagerFilter, LinksForm } from './team'
+import { options } from './panel'
 import { pages } from '@/config/pages'
 import { ImportForm, HistoryDrawer } from './import'
 import { ExpenseDate } from './expense-date'
@@ -349,7 +350,7 @@ function ExpenseForm({ id }: { id?: string }) {
   )
 }
 function FilterForm() {
-  const { f, filter, close } = usePanel()
+  const { s, f, filter, close } = usePanel()
   return (
     <form
       onSubmit={(e) => {
@@ -358,12 +359,9 @@ function FilterForm() {
         filter({
           ...f,
           currency: String(data.get('currency')),
-          manager_id: data.get('manager_id') ? [String(data.get('manager_id'))] : [],
-          platform: [],
-          account_id: [],
-          category_id: [],
-          source: [],
-          tag: [],
+          ...Object.fromEntries(
+            Object.keys(options(s)).map((k) => [k, data.getAll(k).filter(Boolean)]),
+          ),
         })
         close()
       }}
@@ -372,7 +370,31 @@ function FilterForm() {
         Moeda
         <Select name="currency" items={currencies} value={f.currency} />
       </label>
-      <ManagerFilter />
+      {!s.manager && <ManagerFilter />}
+      {Object.entries(options(s))
+        .filter(([key]) => key !== 'manager_id')
+        .map(([k, [label, items]]) => (
+          <fieldset key={k}>
+            <legend>{label}</legend>
+            <div className="row">
+              {items.length ? (
+                items.map((v) => (
+                  <label key={v.id} className="check">
+                    <input
+                      type="checkbox"
+                      name={k}
+                      value={v.id}
+                      defaultChecked={(f as any)[k]?.includes(v.id)}
+                    />
+                    {v.name}
+                  </label>
+                ))
+              ) : (
+                <p>Sem cadastros</p>
+              )}
+            </div>
+          </fieldset>
+        ))}
       <Submit label="Aplicar filtros" />
     </form>
   )
@@ -438,7 +460,19 @@ function SearchForm() {
             .filter((v) => !v.archived_at && matches('name' in v ? v.name : v.campaign_name))
             .slice(0, 6)
             .map((v) => (
-              <button className="result" key={v.id} onClick={() => open({ type: k, id: v.id })}>
+              <button
+                className="result"
+                key={v.id}
+                onClick={() =>
+                  open(
+                    s.manager &&
+                      (k === 'categories' || k === 'tags') &&
+                      find(s[k], v.id)?.owner_id !== s.manager.id
+                      ? { type: 'detail', key: k, id: v.id }
+                      : { type: k, id: v.id },
+                  )
+                }
+              >
                 {'name' in v ? v.name : v.campaign_name}
                 <small>{k === 'expense' ? 'Lançamento' : titles[k]}</small>
               </button>
@@ -610,7 +644,7 @@ export function Forms({ modal: m }: { modal: Modal }) {
         <form
           onSubmit={(e) => {
             const d = fields(e)
-            set(categoryName(s, classify(s, d.name, d.platform)))
+            set(categoryName(s, classify(s, d.name, d.platform, s.manager?.id)))
           }}
         >
           <label>

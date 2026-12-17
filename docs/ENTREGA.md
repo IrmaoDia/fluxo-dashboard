@@ -16,14 +16,14 @@ A aplicação está em [127.0.0.1:3000](http://127.0.0.1:3000). Na pasta do proj
 
 A referência de design foi analisada pelas capturas enviadas. A identidade visual é própria. Veja o [painel de desktop](painel.png) e a [versão móvel](celular.png).
 
-A implementação combina Next.js App Router, React, TypeScript estrito, Tailwind CSS, componentes próprios com Radix, Lucide, Recharts, TanStack Table, React Hook Form, Zod e PostgreSQL. No modo privado, o Supabase Auth autentica o administrador e os usuários. O acesso aos gastos depende das contas vinculadas pelo administrador.
+A implementação combina Next.js App Router, React, TypeScript estrito, Tailwind CSS, componentes próprios com Radix, Lucide, Recharts, TanStack Table, React Hook Form, Zod e PostgreSQL. No modo privado, o Supabase Auth autentica o administrador e os usuários. Cada gestor tem o painel completo para contas criadas por ele ou vinculadas pelo administrador. A visão consolidada da equipe é exclusiva do administrador.
 
 ## Verificação local
 
 | Verificação | Resultado |
 | --- | --- |
 | TypeScript e build de produção | Aprovados |
-| Vitest | 19 testes aprovados, incluindo autorização com sessões simuladas |
+| Vitest | 20 testes aprovados, incluindo autorização com sessões simuladas |
 | Playwright com Chromium | 7 testes aprovados |
 | npm audit | Nenhuma vulnerabilidade conhecida reportada nesta execução |
 | Cliente oficial MCP em loopback | 15 ferramentas, autenticação assinada de teste, escopos, validação, gravação idempotente e relatório |

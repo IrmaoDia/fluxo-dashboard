@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { db, write, read } from '@/services/db'
 import { saveEntity, saveExpense } from '@/services/expenses'
 import { admin } from '@/services/admin'
-import { personalView } from '@/services/team'
+import { memberProfile } from '@/services/team'
 import { filterRows } from '@/lib/finance'
 
 it('o cadastro alimenta o ranking, separa gastos e impede perfis forjados', async () => {
@@ -16,10 +16,10 @@ it('o cadastro alimenta o ranking, separa gastos e impede perfis forjados', asyn
       await tx`insert into users_fixture values(${id},${id + '@example.test'},${tx.json({ fluxo_kind: kinds[i], fluxo_platform: 'meta_ads', fluxo_name: 'Perfil ' + id.slice(0, 6), manager_id: ids[0] })})`
     }
   })
-  const [a, b, other, invalid] = await Promise.all(ids.map(personalView))
+  const [a, b, other, invalid] = await Promise.all(ids.map(memberProfile))
   expect(invalid).toBeNull()
-  expect(a?.expenses).toHaveLength(0)
-  expect(other?.profile.kind).toBe('outro')
+  expect((await read(a!.id)).expenses).toHaveLength(0)
+  expect(other?.kind).toBe('outro')
   const accountIds = await write('admin', 'test', async (c) => {
     const result = []
     for (const [i, id] of ids.slice(0, 2).entries()) {
@@ -45,17 +45,17 @@ it('o cadastro alimenta o ranking, separa gastos e impede perfis forjados', asyn
   })
   const link = (id: string, accounts: string[], previous: string[] = []) =>
     admin({ action: 'manager', id, accounts, previous })
-  const aId = a!.profile.id,
-    bId = b!.profile.id
-  await expect(link(other!.profile.id, [accountIds[0]])).rejects.toThrow()
+  const aId = a!.id,
+    bId = b!.id
+  await expect(link(other!.id, [accountIds[0]])).rejects.toThrow()
   await link(aId, [accountIds[0]])
   await expect(link(bId, accountIds)).rejects.toThrow()
   await link(bId, [accountIds[1]])
-  const first = await personalView(ids[0])
-  expect(first!.expenses.map((x) => x.amount_minor)).toEqual([100])
+  const first = await read(aId)
+  expect(first.expenses.map((x) => x.amount_minor)).toEqual([100, 100])
   expect(JSON.stringify(first)).not.toContain(ids[1])
-  expect((await personalView(ids[1]))!.expenses.map((x) => x.amount_minor)).toEqual([101])
-  expect((await personalView(ids[2]))!.expenses).toHaveLength(0)
+  expect((await read(bId)).expenses.map((x) => x.amount_minor)).toEqual([101, 101])
+  await expect(read(other!.id)).rejects.toThrow()
   const s = await read()
   expect(
     filterRows(
@@ -76,10 +76,10 @@ it('o cadastro alimenta o ranking, separa gastos e impede perfis forjados', asyn
   const state = await read()
   expect(state.accounts.filter((x) => x.portfolio_id === id).map((x) => x.id)).toEqual([accountIds[1]])
   expect(state.portfolios.find((x) => x.id === id)?.external_id).toBe(bm.external_id)
-  expect((await personalView(ids[0]))!.expenses).toHaveLength(1)
+  expect((await read(aId)).expenses).toHaveLength(2)
   await expect(link(aId, [])).rejects.toThrow(/vínculos mudaram/)
   await link(aId, [], [accountIds[0]])
   await link(bId, accountIds, [accountIds[1]])
-  expect((await personalView(ids[0]))!.expenses).toHaveLength(0)
-  expect((await personalView(ids[1]))!.expenses).toHaveLength(2)
+  expect((await read(aId)).expenses).toHaveLength(0)
+  expect((await read(bId)).expenses).toHaveLength(4)
 })

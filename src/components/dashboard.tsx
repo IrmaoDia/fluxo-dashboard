@@ -60,15 +60,29 @@ export function Dashboard() {
         : !['sales', 'warm'].includes(role(x) || ''))
   const icons = [Wallet, ShoppingBag, Flame, Layers3]
   const byAccount = new Map(s.accounts.map((a) => [a.id, a]))
-  const managers = [...s.members.filter((m) => m.kind === 'gestor'), undefined]
-    .filter((m) => !f.manager_id?.length || f.manager_id.includes(m?.id || 'unassigned'))
-    .map((member) => {
-      const items = rows.filter(
-        (x) => (byAccount.get(x.account_id)?.manager_id || null) === (member?.id || null),
-      )
+  const groups = s.manager
+    ? s.accounts.map((account) => ({
+        account,
+        member: undefined,
+        name: account.name,
+        items: rows.filter((x) => x.account_id === account.id),
+      }))
+    : [...s.members.filter((m) => m.kind === 'gestor'), undefined]
+        .filter((m) => !f.manager_id?.length || f.manager_id.includes(m?.id || 'unassigned'))
+        .map((member) => ({
+          account: undefined,
+          member,
+          name: member?.name || 'Sem gestor',
+          items: rows.filter(
+            (x) => (byAccount.get(x.account_id)?.manager_id || null) === (member?.id || null),
+          ),
+        }))
+  const investments = groups
+    .map(({ account, member, name, items }) => {
       return {
+        account,
         member,
-        name: member?.name || 'Sem gestor',
+        name,
         items,
         sales: sum(items.filter((x) => match(x, 1))),
         warm: sum(items.filter((x) => match(x, 2))),
@@ -186,20 +200,29 @@ export function Dashboard() {
             })}
         </section>
         <Table
-          title="Investimento por gestor"
-          rows={managers}
-          empty="Nenhum gestor cadastrado."
+          title={s.manager ? 'Investimento por conta' : 'Investimento por gestor'}
+          rows={investments}
+          empty={
+            s.manager ? 'Nenhum investimento por conta neste período.' : 'Nenhum gestor cadastrado.'
+          }
           cols={[
-            ['Gestor', (a) => a.name, (a) => <ManagerName member={a.member} />],
-            ['Plataforma', (a) => find(s.platforms, a.member?.platform_id)?.name || '—'],
+            [
+              s.manager ? 'Conta' : 'Gestor',
+              (a) => a.name,
+              (a) => (a.account ? a.name : <ManagerName member={a.member} />),
+            ],
+            [
+              'Plataforma',
+              (a) => find(s.platforms, a.account?.platform_id ?? a.member?.platform_id)?.name || '—',
+            ],
             ...(['sales', 'warm', 'other', 'total'] as const).map(
               (k, i) =>
                 [
                   ['Vendas', 'Aquecimento', 'Outros', 'Total'][i],
-                  (a: (typeof managers)[number]) => a[k] / 100,
-                  (a: (typeof managers)[number]) => fmt(a[k]),
+                  (a: (typeof investments)[number]) => a[k] / 100,
+                  (a: (typeof investments)[number]) => fmt(a[k]),
                   'num',
-                ] as import('./shared').Col<(typeof managers)[number]>,
+                ] as import('./shared').Col<(typeof investments)[number]>,
             ),
             ['Part.', (a) => (total ? a.total / total : 0), (a) => percent(a.total, total)],
             [
@@ -209,7 +232,13 @@ export function Dashboard() {
                 <div className="row">
                   <button
                     title="Ver detalhes"
-                    onClick={() => open({ type: 'list', title: a.name, rows: a.items })}
+                    onClick={() =>
+                      open(
+                        a.account
+                          ? { type: 'detail', key: 'accounts', id: a.account.id }
+                          : { type: 'list', title: a.name, rows: a.items },
+                      )
+                    }
                   >
                     <Eye />
                   </button>
@@ -238,7 +267,7 @@ export function Dashboard() {
             Ver todos <ArrowRight />
           </Link>
         }
-        cols={shortCols({ s, fmt, open, date }, true)}
+        cols={shortCols({ s, fmt, open, date }, !s.manager)}
       />
     </>
   )

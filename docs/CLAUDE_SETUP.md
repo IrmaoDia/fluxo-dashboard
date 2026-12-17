@@ -6,6 +6,10 @@ O Claude acessa servidores remotos pela infraestrutura da Anthropic. O endereço
 
 Para um painel já configurado, abra **Integrações → Configurar integração**. Copie a URL e o ID para o Claude, escolha **OAuth → Seu próprio cliente OAuth** e deixe o segredo vazio. Entre no painel durante a conexão e confira as permissões antes de autorizar.
 
+### Acesso do gestor
+
+Com OAuth do Supabase configurado, abra **Integrações → Ativar acesso pessoal** e autorize o Claude com o login do gestor. As ferramentas usam as mesmas contas do painel pessoal. Revogar essa conexão preserva as demais conexões. O acesso de novos gestores começa desativado.
+
 ### Configuração inicial do administrador
 
 1. Em Supabase Auth, configure Site URL com a origem HTTPS do painel. Ative o servidor OAuth, use `/oauth/consent` como caminho de autorização e mantenha o registro dinâmico desligado.

@@ -30,7 +30,7 @@ export const scopes = [
   'accounts:write',
   'imports:read',
 ]
-export type Identity = { actor: string; permissions: string[] }
+export type Identity = { managerId?: string; actor: string; permissions: string[] }
 const paging = {
   page: z.number().int().min(1).default(1),
   page_size: z.number().int().min(1).max(100).default(50),
@@ -45,12 +45,7 @@ const filters = {
   tag: z.array(uuid).optional(),
   source: z.array(z.enum(['manual', 'arquivo', 'claude_mcp'])).optional(),
 }
-const importScopes = [
-  'expenses:write',
-  'accounts:write',
-  'categories:write',
-  'imports:read',
-]
+const importScopes = ['expenses:write', 'accounts:write', 'categories:write', 'imports:read']
 const allowed = (identity: Identity, list: string[]) =>
   list.every((p) => identity.permissions.includes(p))
 export const required: Record<string, string[]> = {}
@@ -62,7 +57,8 @@ export function serverFor(identity: Identity) {
         'Antes de importar, use validar_importacao e apresente o período, os totais por moeda, as contas e as pendências. Aguarde confirmação explícita do usuário antes de importar, alterar gastos ou criar cadastros.',
     },
   )
-  const { actor } = identity
+  const { managerId } = identity
+  const actor = managerId ? { managerId, oauth: true } : identity.actor
   function tool<T extends z.ZodRawShape>(
     name: string,
     description: string,
@@ -104,7 +100,7 @@ export function serverFor(identity: Identity) {
     ['accounts:read', 'categories:read'],
     {},
     async () => {
-      const { accounts, platforms, categories, tags } = await read()
+      const { accounts, platforms, categories, tags } = await read(managerId)
       return {
         accounts,
         platforms,
@@ -129,7 +125,7 @@ export function serverFor(identity: Identity) {
       [scope + ':read'],
       {},
       async () => {
-        const s = await read()
+        const s = await read(managerId)
         return { [key]: s[key], ...(key === 'categories' ? { rules: s.rules } : {}) }
       },
     )
@@ -181,7 +177,7 @@ export function serverFor(identity: Identity) {
       { ...filters, ...paging },
       async (data) => {
         ensure(data.from <= data.to, 'Período inválido.')
-        const s = await read()
+        const s = await read(managerId)
         const rows = filterRows(s, s.expenses.filter(active), data).filter(
           (x) => !pending || find(s.categories, x.category_id)?.role === 'pending',
         )
@@ -227,7 +223,7 @@ export function serverFor(identity: Identity) {
     { ...filters, group: z.enum(groups).default('Mensal') },
     async (data) => {
       ensure(data.from <= data.to, 'Período inválido.')
-      const s = await read(),
+      const s = await read(managerId),
         rows = filterRows(s, s.expenses.filter(active), data)
       const items = report(s, rows, data.group),
         total = items.reduce((a, v) => a + v.amount_minor, 0)
@@ -242,7 +238,7 @@ export function serverFor(identity: Identity) {
     { ...filters, previous_from: day, previous_to: day },
     async (data) => {
       ensure(data.from <= data.to && data.previous_from <= data.previous_to, 'Período inválido.')
-      const s = await read(),
+      const s = await read(managerId),
         rows = s.expenses.filter(active)
       const a = sum(filterRows(s, rows, data)),
         b = sum(filterRows(s, rows, { ...data, from: data.previous_from, to: data.previous_to }))
@@ -260,7 +256,7 @@ export function serverFor(identity: Identity) {
     ['imports:read'],
     { import_id: uuid },
     async (data) => {
-      const { id, status, summary, created_at } = await detail(data.import_id)
+      const { id, status, summary, created_at } = await detail(data.import_id, managerId)
       return { import_id: id, status, summary, created_at }
     },
   )

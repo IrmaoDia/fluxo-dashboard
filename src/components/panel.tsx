@@ -36,7 +36,15 @@ const subtitles: Record<string, string> = {
   '/configuracoes': 'Personalize seu workspace e as preferências do painel.',
 }
 type Pref = { f: Filter; period: string }
-export default function Panel({ authenticated }: { authenticated: boolean }) {
+export default function Panel({
+  authenticated,
+  managerName,
+  managerId,
+}: {
+  authenticated: boolean
+  managerName?: string
+  managerId?: string
+}) {
   const path = usePathname(),
     page = pages.find((p) => p.path === path) || pages[0]
   const [s, setState] = useState<State>(),
@@ -58,9 +66,11 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
       f: { ...range(p, today(state.settings.timezone)), currency: state.settings.currency },
     }
   }
+  const filterKey = (state?: State) =>
+    state?.manager ? `fluxo:filters:${state.manager.id}` : 'fluxo:filters'
   function change(v: Pref) {
     setPref(v)
-    sessionStorage.setItem('fluxo:filters', JSON.stringify(v))
+    sessionStorage.setItem(filterKey(s), JSON.stringify(v))
   }
   async function load(poll = false, reset = false) {
     const id = ++seq.current
@@ -70,15 +80,22 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
       if (id !== seq.current) return
       fail('')
       if (!state) return
+      if (state.manager?.id !== managerId) {
+        window.location.reload()
+        return
+      }
       version.current =
-        state.version + '-' + (state.integration.last ? Date.parse(state.integration.last) : 0)
+        (managerId ? managerId + '-' : '') +
+        state.version +
+        '-' +
+        (state.integration.last ? Date.parse(state.integration.last) : 0)
       setState(state)
       if (reset) change(defaults(state))
       else
         setPref((cur) => {
           if (cur) return cur
           try {
-            const saved: Pref | null = JSON.parse(sessionStorage.getItem('fluxo:filters') || 'null')
+            const saved: Pref | null = JSON.parse(sessionStorage.getItem(filterKey(state)) || 'null')
             if (!saved) return defaults(state)
             if (saved.period !== 'Personalizado')
               Object.assign(saved.f, range(saved.period, today(state.settings.timezone)))
@@ -211,7 +228,8 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
             <UserRound />
           </span>
           <div>
-            <b>Administrador</b>
+            <b title={managerName}>{managerName || 'Administrador'}</b>
+            {managerName && <small>Gestor · {s?.platforms[0]?.name}</small>}
             {authenticated ? <SignOut /> : <small>Painel administrativo</small>}
           </div>
         </div>
@@ -308,6 +326,19 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
                   </div>
                 )}
               </div>
+              {path === '/' && s.manager && !s.accounts.length && (
+                <div className="card toolbar managerStart">
+                  <p>
+                    Cadastre sua primeira conta ou informe o identificador{' '}
+                    <b>{s.manager.id.slice(0, 8).toUpperCase()}</b> ao administrador para vincular
+                    contas existentes.
+                  </p>
+                  <button className="btn primary" onClick={() => open({ type: 'accounts' })}>
+                    <Plus />
+                    Nova conta
+                  </button>
+                </div>
+              )}
               {financial && <Filters clear={() => change(defaults(s))} />}
               {path === '/' ? (
                 <Dashboard />
@@ -358,10 +389,12 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
 }
 export function options(s: State) {
   return {
-    manager_id: [
-      'Gestor',
-      [...s.members.filter((m) => m.kind === 'gestor'), { id: 'unassigned', name: 'Sem gestor' }],
-    ],
+    ...(!s.manager && {
+      manager_id: [
+        'Gestor',
+        [...s.members.filter((m) => m.kind === 'gestor'), { id: 'unassigned', name: 'Sem gestor' }],
+      ],
+    }),
     platform: ['Plataforma', s.platforms],
     account_id: ['Conta', s.accounts],
     category_id: ['Categoria', s.categories],

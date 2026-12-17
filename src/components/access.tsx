@@ -170,7 +170,8 @@ export function AccessScreen({
                   </select>
                 </label>
                 <p className="signupNote">
-                  O administrador vincula as contas de anúncios ao seu perfil.
+                  Como gestor, você pode criar contas de anúncios ou pedir ao administrador para
+                  vincular contas existentes.
                 </p>
               </>
             )}

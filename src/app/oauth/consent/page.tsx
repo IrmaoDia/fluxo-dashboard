@@ -10,8 +10,16 @@ export const dynamic = 'force-dynamic'
 
 async function decide(form: FormData) {
   'use server'
-  if ((await panelAccess(await headers(), 'POST')) !== 'admin') redirect('/oauth/consent')
-  const request = await consentRequest(form.get('authorization_id'))
+  const access = await panelAccess(await headers(), 'POST')
+  if (
+    access !== 'admin' &&
+    (typeof access !== 'object' || access.profile.kind !== 'gestor' || access.profile.revoked)
+  )
+    redirect('/oauth/consent')
+  const request = await consentRequest(
+    form.get('authorization_id'),
+    access === 'admin' ? undefined : access.authId,
+  )
   if (!request?.oauth) redirect('/oauth/consent')
   const decision = form.get('decision')
   const opts = { skipBrowserRedirect: true }
@@ -31,9 +39,14 @@ export default async function Consent({
   if (process.env.FLUXO_MODE !== 'private') notFound()
   const access = await panelAccess(await headers())
   if (access === 'local') notFound()
-  if (access !== 'admin')
+  if (typeof access === 'object' && access.profile.kind === 'gestor' && access.profile.revoked)
+    redirect('/integracoes')
+  if (access !== 'admin' && (typeof access !== 'object' || access.profile.kind !== 'gestor'))
     return <AccessScreen access={typeof access === 'object' ? 'denied' : access} />
-  const request = await consentRequest((await searchParams).authorization_id)
+  const request = await consentRequest(
+    (await searchParams).authorization_id,
+    access === 'admin' ? undefined : access.authId,
+  )
   if (request?.redirect) redirect(request.redirect)
   return (
     <main className="access">
@@ -46,6 +59,9 @@ export default async function Consent({
           <>
             <h1 id="consent-title">Conectar o Claude?</h1>
             <p className="break-all">{request.email}</p>
+            {access !== 'admin' && (
+              <p>O Claude terá acesso apenas aos dados do seu painel de gestor.</p>
+            )}
             <ul className="my-5 list-disc space-y-2 pl-5">
               <li>Consultar contas, gastos, relatórios e importações.</li>
               <li>Criar cadastros, importar gastos e editar lançamentos.</li>

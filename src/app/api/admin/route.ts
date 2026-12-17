@@ -6,7 +6,9 @@ async function handle(req: Request) {
   if (req.headers.get('sec-fetch-site') === 'cross-site') return new Response(null, { status: 403 })
   try {
     const access = await panelAccess(req.headers, req.method)
-    if (access !== 'admin' && access !== 'local') {
+    const managerId =
+      typeof access === 'object' && access.profile.kind === 'gestor' ? access.profile.id : undefined
+    if (access !== 'admin' && access !== 'local' && !managerId) {
       const status = access === 'login' ? 401 : 403
       return Response.json(
         {
@@ -18,8 +20,8 @@ async function handle(req: Request) {
     }
     const data =
       req.method === 'GET'
-        ? await state(new URL(req.url).searchParams.get('v'))
-        : await admin(await limitedBody(req))
+        ? await state(new URL(req.url).searchParams.get('v'), managerId)
+        : await admin(await limitedBody(req), managerId)
     return data === null
       ? new Response(null, { status: 204 })
       : Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } })

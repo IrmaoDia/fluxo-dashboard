@@ -56,57 +56,79 @@ export function TeamSettings() {
   const { s, open } = usePanel()
   return (
     <>
-      <Table
-        title="Seus portfólios empresariais"
-        rows={s.portfolios}
-        exp={false}
-        empty="Cadastre o nome e o ID da BM para vincular suas contas da Meta."
-        tools={
-          <button className="btn primary" onClick={() => open({ type: 'portfolio' })}>
-            <Plus />
-            Novo portfólio
-          </button>
-        }
-        cols={[
-          ['Nome da BM', (b) => b.name],
-          ['ID da BM', (b) => b.external_id || 'Não informado'],
-          ['Contas conectadas', (b) => s.accounts.filter((a) => a.portfolio_id === b.id).length],
-          [
-            'Ações',
-            () => '',
-            (b) => (
-              <button title="Editar portfólio" onClick={() => open({ type: 'portfolio', id: b.id })}>
-                <Pencil />
-              </button>
-            ),
-            'stickyCell',
-          ],
-        ]}
-      />
-      <Table
-        title="Gestores e usuários"
-        rows={s.members}
-        exp={false}
-        empty="Os novos cadastros aparecerão aqui."
-        cols={[
-          ['Nome', (m) => m.name, (m) => <ManagerName member={m} />],
-          ['Perfil', (m) => (m.kind === 'gestor' ? 'Gestor' : 'Outro')],
-          ['E-mail de cadastro', (m) => m.email],
-          ['Identificador', (m) => m.id.slice(0, 8).toUpperCase()],
-          ['Contas', (m) => s.accounts.filter((a) => a.manager_id === m.id).length],
-          [
-            'Ações',
-            () => '',
-            (m) =>
-              m.kind === 'gestor' && (
-                <button title="Vincular contas" onClick={() => open({ type: 'manager', id: m.id })}>
-                  <Pencil />
-                </button>
-              ),
-            'stickyCell',
-          ],
-        ]}
-      />
+      {s.manager && (
+        <section className="card block">
+          <h2>Meu perfil</h2>
+          <ManagerName member={s.manager} />
+          <p>
+            Gestor · {find(s.platforms, s.manager.platform_id)?.name} · {s.manager.email}
+          </p>
+          <p>
+            Identificador do perfil · <b>{s.manager.id.slice(0, 8).toUpperCase()}</b>
+          </p>
+        </section>
+      )}
+      {(!s.manager || s.platforms[0]?.code === 'meta_ads') && (
+        <Table
+          title="Seus portfólios empresariais"
+          rows={s.portfolios}
+          exp={false}
+          empty="Cadastre o nome e o ID da BM para vincular suas contas da Meta."
+          tools={
+            <button className="btn primary" onClick={() => open({ type: 'portfolio' })}>
+              <Plus />
+              Novo portfólio
+            </button>
+          }
+          cols={[
+            ['Nome da BM', (b) => b.name],
+            ['ID da BM', (b) => b.external_id || 'Não informado'],
+            ['Contas conectadas', (b) => s.accounts.filter((a) => a.portfolio_id === b.id).length],
+            [
+              'Ações',
+              () => '',
+              (b) =>
+                s.manager && b.owner_id !== s.manager.id ? (
+                  'Somente leitura'
+                ) : (
+                  <button
+                    title="Editar portfólio"
+                    onClick={() => open({ type: 'portfolio', id: b.id })}
+                  >
+                    <Pencil />
+                  </button>
+                ),
+              'stickyCell',
+            ],
+          ]}
+        />
+      )}
+      {!s.manager && (
+        <Table
+          title="Gestores e usuários"
+          rows={s.members}
+          exp={false}
+          empty="Os novos cadastros aparecerão aqui."
+          cols={[
+            ['Nome', (m) => m.name, (m) => <ManagerName member={m} />],
+            ['Perfil', (m) => (m.kind === 'gestor' ? 'Gestor' : 'Outro')],
+            ['E-mail de cadastro', (m) => m.email],
+            ['Identificador', (m) => m.id.slice(0, 8).toUpperCase()],
+            ['Contas', (m) => s.accounts.filter((a) => a.manager_id === m.id).length],
+            [
+              'Ações',
+              () => '',
+              (m) =>
+                m.kind === 'gestor' && (
+                  <button title="Vincular contas" onClick={() => open({ type: 'manager', id: m.id })}>
+                    <Pencil />
+                  </button>
+                ),
+              'stickyCell',
+            ],
+          ]}
+        />
+      )}
     </>
   )
 }
@@ -156,8 +178,8 @@ export function LinksForm({ modal }: { modal: Modal }) {
             Identificador · <b>{profile.id.slice(0, 8).toUpperCase()}</b>
           </p>
           <p>
-            Confira o identificador diretamente com o gestor. Ele poderá consultar todos os gastos das
-            contas selecionadas, inclusive os anteriores ao vínculo.
+            Confira o identificador diretamente com o gestor. Ele poderá consultar e editar todos os
+            gastos das contas selecionadas, inclusive os anteriores ao vínculo.
           </p>
         </div>
       ) : (

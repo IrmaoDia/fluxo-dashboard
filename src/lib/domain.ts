@@ -113,7 +113,7 @@ export type Entity = keyof typeof entities
 export type Base = { id: string; created_at: string; updated_at: string; archived_at: string | null }
 export type Catalog = {
   [K in Entity]: (Base &
-    z.infer<(typeof entities)[K]> & { role?: string } & (K extends 'accounts'
+    z.infer<(typeof entities)[K]> & { role?: string; owner_id?: string | null } & (K extends 'accounts'
       ? { manager_id?: string | null; portfolio_id?: string | null }
       : {}))[]
 }
@@ -124,7 +124,12 @@ export type Member = {
   kind: 'gestor' | 'outro'
   platform_id: string
 }
-export type Portfolio = { id: string; name: string; external_id: string | null }
+export type Portfolio = {
+  owner_id?: string | null
+  id: string
+  name: string
+  external_id: string | null
+}
 export type Expense = Base &
   z.infer<typeof entry> & {
     category_id: string
@@ -133,6 +138,7 @@ export type Expense = Base &
     version: number
   }
 export type Sync = {
+  editable: boolean
   id: string
   created_at: string
   source: keyof typeof origins
@@ -154,6 +160,7 @@ export type Summary = {
   totals: Record<string, number>
 }
 export type State = Catalog & {
+  manager?: Member
   members: Member[]
   portfolios: Portfolio[]
   expenses: Expense[]
@@ -188,10 +195,11 @@ export function message(e: unknown) {
 export function find<T extends { id: string }>(items: T[], id?: string | null) {
   return items.find((x) => x.id === id)
 }
-export function classify(s: Catalog, name: string, platform: string) {
+export function classify(s: Catalog, name: string, platform: string, managerId?: string | null) {
   const matches = s.rules
     .filter((r) => {
       if (
+        (r.owner_id && r.owner_id !== managerId) ||
         r.archived_at ||
         !r.enabled ||
         (r.platform_id && r.platform_id !== platform) ||

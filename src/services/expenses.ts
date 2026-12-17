@@ -22,14 +22,31 @@ export function available(
   const item = find(items, id)
   ensure(item && (!item.archived_at || id === old), 'Seleção inexistente ou arquivada.')
 }
+async function checkCatalog({ tx, s }: Context, key: Entity, id?: string) {
+  if (!s.manager) return
+  ensure(key !== 'platforms', 'Acesso restrito ao administrador.')
+  if (id && key !== 'accounts') {
+    const item = s[key].find((x) => x.id === id)
+    ensure(item?.owner_id === s.manager.id, 'Somente seus cadastros podem ser alterados.')
+    if (key === 'tags' || key === 'categories') {
+      const [shared] = await tx`select 1 from fluxo.expenses e join fluxo.accounts a
+        on a.id=e.account_id and a.workspace_id=e.workspace_id
+        where e.workspace_id=${workspace} and a.manager_id is distinct from ${s.manager.id}
+        and ${key === 'tags' ? tx`${id}=any(e.tag_ids)` : tx`e.category_id=${id}`} limit 1`
+      ensure(!shared, 'Cadastro compartilhado. Solicite a alteração ao administrador.')
+    }
+  }
+}
 export async function saveEntity<K extends Entity>(
-  { tx, s }: Context,
+  c: Context,
   key: K,
   input: unknown,
   id?: string,
   locate = false,
 ): Promise<Catalog[K][number]> {
   ensure(Object.hasOwn(entities, key), 'Tipo inválido.')
+  const { tx, s } = c
+  await checkCatalog(c, key, id)
   const data = entities[key].parse(input)
   const old = id ? find(s[key] as { id: string }[], uuid.parse(id)) : null
   ensure(!id || old, 'Cadastro inexistente.')
@@ -49,7 +66,13 @@ export async function saveEntity<K extends Entity>(
     if (id && s.expenses.some((e) => e.account_id === id))
       ensure(same?.id === id, 'Não altere a plataforma ou o ID de uma conta com histórico.')
   }
-  const values = { ...data, workspace_id: workspace }
+  const owner =
+    !id && s.manager
+      ? key === 'accounts'
+        ? { manager_id: s.manager.id }
+        : { owner_id: s.manager.id }
+      : {}
+  const values = { ...data, workspace_id: workspace, ...owner }
   const [row] = id
     ? await tx`update fluxo.${tx(key)} set ${tx(values)},updated_at=clock_timestamp() where id=${id} and workspace_id=${workspace} returning *`
     : await tx`insert into fluxo.${tx(key)} ${tx(values)} returning *`
@@ -106,7 +129,7 @@ export async function saveExpense(
   const category_id =
     data.category_id ||
     (s.settings.auto_classify
-      ? classify(s, data.campaign_name, account.platform_id)
+      ? classify(s, data.campaign_name, account.platform_id, account.manager_id)
       : s.categories.find((x) => x.role === 'pending')!.id)
   available(s.categories, category_id, old?.category_id)
   if (old && old.source !== 'manual' && !options.restore)
@@ -219,6 +242,7 @@ export async function mutate(c: Context, input: unknown) {
     case 'merge':
     case 'archive': {
       const key = a.action === 'merge' ? 'categories' : a.key
+      await checkCatalog(c, key, a.id)
       const item = (s[key] as { id: string; role?: string }[]).find((x) => x.id === a.id)
       ensure(item && item.role !== 'pending', 'Cadastro protegido ou inexistente.')
       if (a.action === 'merge') {
@@ -229,15 +253,23 @@ export async function mutate(c: Context, input: unknown) {
             archived: !!x.archived_at,
             manual: x.manual_category,
           })
-        await tx`update fluxo.rules set category_id=${a.target},updated_at=now() where category_id=${a.id} and workspace_id=${workspace}`
+        await tx`update fluxo.rules set category_id=${a.target},updated_at=now() where category_id=${a.id} and workspace_id=${workspace} ${s.manager ? tx`and owner_id=${s.manager.id}` : tx``}`
       }
       await tx`update fluxo.${tx(key)} set archived_at=${a.action === 'merge' || a.archive ? new Date().toISOString() : null},updated_at=now() where id=${a.id} and workspace_id=${workspace}`
       break
     }
     case 'settings':
+      if (s.manager) {
+        await tx`update fluxo.members set settings=${json(tx, a.data)} where workspace_id=${workspace} and id=${s.manager.id}`
+        break
+      }
       await tx`update fluxo.workspaces set settings=${json(tx, a.data)} where id=${workspace}`
       break
     case 'revoke':
+      if (s.manager) {
+        await tx`update fluxo.members set revoked=${a.value},last_call=null where workspace_id=${workspace} and id=${s.manager.id}`
+        break
+      }
       await tx`update fluxo.workspaces set revoked=${a.value},last_call=null where id=${workspace}`
   }
   return { ok: true }

@@ -27,11 +27,11 @@ Para usar Supabase, guarde o arquivo local fora da pasta, configure um novo `.en
 
 ## Gestores e portfólios
 
-No site, selecione **Criar conta** e informe o nome de usuário, o e-mail, a senha, o perfil e a plataforma. O painel privado do gestor permite consultar os gastos vinculados. O perfil Outro não recebe acesso financeiro. O modo local continua administrativo e só atende em loopback.
+No site, selecione **Criar conta** e informe o nome de usuário, o e-mail, a senha, o perfil e a plataforma. O gestor usa o painel completo para trabalhar com suas contas e lançamentos, inclusive rascunhos e arquivados. Pode cadastrar contas da sua plataforma, importar arquivos, organizar tags, categorias e regras, ver relatórios e exportar seus dados. Novas contas já ficam vinculadas ao gestor. O perfil Outro não recebe acesso financeiro. O modo local continua administrativo e só atende em loopback.
 
-- O gestor cadastrado aparece no ranking mesmo com saldo zero. O administrador usa o lápis em **Investimento por gestor** ou **Configurações → Gestores e usuários**. Confira o identificador com o gestor antes de selecionar as contas. O vínculo dá acesso a todo o histórico financeiro ativo da conta. Para transferir uma conta, remova o vínculo anterior primeiro.
+- O gestor cadastrado aparece no ranking mesmo com saldo zero. O administrador usa o lápis em **Investimento por gestor** ou **Configurações → Gestores e usuários**. Confira o identificador com o gestor antes de selecionar as contas. O vínculo permite consultar e editar os gastos da conta, inclusive os anteriores. Para transferir uma conta, remova o vínculo anterior primeiro.
 - Em **Configurações → Seus portfólios empresariais**, informe o nome e o ID empresarial da BM, selecione as contas da Meta e salve. Esses vínculos organizam o painel localmente. Desmarcar preserva o acesso do gestor e os dados no provedor.
-- Use **Filtros → Gestor** para consultar um gestor, todos ou as contas sem responsável.
+- Somente o administrador acompanha toda a equipe e atribui contas. No painel administrativo, use **Filtros → Gestor** para consultar um gestor, todos ou as contas sem responsável.
 
 ## Histórico de sincronizações
 

@@ -2,6 +2,8 @@ import { expect, it, vi } from 'vitest'
 import { generateKeyPair, SignJWT } from 'jose'
 import { claudeRedirect } from '@/utils/supabase/consent'
 import { mcp, metadata } from '@/lib/mcp/http'
+import { db, read } from '@/services/db'
+import { admin as operation } from '@/services/admin'
 import { randomUUID } from 'node:crypto'
 
 it('aceita apenas respostas OAuth para a URL cadastrada do Claude', () => {
@@ -72,5 +74,26 @@ it('valida o administrador, cliente e audiência do Supabase antes de liberar as
   expect((await call({ sub: randomUUID() })).status).toBe(403)
   expect((await call({ scope: 'profile' })).status).toBe(403)
   expect((await call({ role: 'anon' })).status).toBe(403)
+  expect((await call({})).status).toBe(200)
+  const sub = randomUUID()
+  const platform = (await read()).platforms[0]
+  const [manager] = await db()`insert into fluxo.members(auth_id,name,email,kind,platform_id)
+    values (${sub},'Gestor OAuth',${sub + '@example.test'},'gestor',${platform.id}) returning id`
+  expect((await call({ sub })).status).toBe(403)
+  await operation({ action: 'revoke', value: false }, manager.id)
+  await operation(
+    {
+      action: 'save',
+      key: 'accounts',
+      data: { name: sub, external_id: sub, platform_id: platform.id },
+    },
+    manager.id,
+  )
+  const result = await call({ sub })
+  expect(result.status).toBe(200)
+  const { accounts } = (await result.json()).result.structuredContent
+  expect(accounts.map((a: { external_id: string }) => a.external_id)).toEqual([sub])
+  await operation({ action: 'revoke', value: true }, manager.id)
+  expect((await call({ sub })).status).toBe(403)
   expect((await call({})).status).toBe(200)
 })

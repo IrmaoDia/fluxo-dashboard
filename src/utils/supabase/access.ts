@@ -1,3 +1,4 @@
+import { memberProfile } from '@/services/team'
 import { cookies } from 'next/headers'
 import { authConfigured } from './config'
 import { createClient } from './server'
@@ -30,5 +31,6 @@ export async function panelAccess(headers: Headers, method = 'GET') {
     return 'denied'
   if (!process.env.DATABASE_URL) return 'database'
   if (user.id === admin) return 'admin'
-  return { memberId: user.id } as const
+  const profile = await memberProfile(user.id)
+  return profile ? ({ profile, authId: user.id } as const) : 'denied'
 }

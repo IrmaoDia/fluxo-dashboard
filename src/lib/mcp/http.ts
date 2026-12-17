@@ -1,3 +1,4 @@
+import { memberProfile } from '@/services/team'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose'
 import { createHash } from 'node:crypto'
@@ -63,7 +64,7 @@ export async function mcp(req: Request, keys?: JWTVerifyGetKey) {
   if (!(await limit('endpoint', 600))) return deny(429)
   const token = /^Bearer ([^ ]+)$/i.exec(req.headers.get('authorization') || '')?.[1]
   if (!token) return deny(401)
-  let permissions: string[], actor: string
+  let permissions: string[], actor: string, managerId: string | undefined
   try {
     const jwks = keys || (remote ??= createRemoteJWKSet(new URL(process.env.OAUTH_JWKS_URL!)))
     const { payload } = await jwtVerify(token, jwks, {
@@ -73,7 +74,6 @@ export async function mcp(req: Request, keys?: JWTVerifyGetKey) {
       requiredClaims: ['sub', 'exp', 'iat'],
     })
     if (
-      payload.sub !== process.env.OAUTH_SUBJECT ||
       (payload.azp ?? payload.client_id) !== process.env.OAUTH_CLIENT_ID ||
       payload.iat! > Date.now() / 1000 + 30
     )
@@ -82,14 +82,20 @@ export async function mcp(req: Request, keys?: JWTVerifyGetKey) {
     if (supabaseOAuth()) {
       if (
         payload.client_id !== process.env.OAUTH_CLIENT_ID ||
-        payload.sub !== process.env.SUPABASE_ADMIN_ID ||
+        process.env.OAUTH_SUBJECT !== process.env.SUPABASE_ADMIN_ID ||
         payload.role !== 'authenticated' ||
         payload.is_anonymous === true ||
         !granted.includes('email')
       )
         return deny(403)
+      if (payload.sub !== process.env.SUPABASE_ADMIN_ID) {
+        const profile = await memberProfile(payload.sub!)
+        if (profile?.kind !== 'gestor' || profile.revoked) return deny(403)
+        managerId = profile.id
+      }
       permissions = scopes
     } else {
+      if (payload.sub !== process.env.OAUTH_SUBJECT) return deny(403)
       permissions = granted.filter((s) => scopes.includes(s))
     }
     if (!permissions.length) return deny(403)
@@ -102,8 +108,10 @@ export async function mcp(req: Request, keys?: JWTVerifyGetKey) {
     return deny(401)
   }
   if (!(await limit(actor, 120))) return deny(429)
-  const [w] = await db()`select revoked from fluxo.workspaces where id=${workspace}`
-  if (w.revoked) return deny(403)
+  if (!managerId) {
+    const [w] = await db()`select revoked from fluxo.workspaces where id=${workspace}`
+    if (w.revoked) return deny(403)
+  }
   if (req.method !== 'POST')
     return new Response(null, { status: 405, headers: { ...cors, Allow: 'POST, OPTIONS' } })
   let body
@@ -113,7 +121,7 @@ export async function mcp(req: Request, keys?: JWTVerifyGetKey) {
     return deny(e instanceof RangeError ? 413 : 400)
   }
   if (!body || Array.isArray(body) || typeof body.method !== 'string') return deny(400)
-  const server = serverFor({ actor, permissions })
+  const server = serverFor({ actor, permissions, managerId })
   const tool = body.method === 'tools/call' ? body.params?.name : null
   const needs = typeof tool === 'string' && Object.hasOwn(required, tool) ? required[tool] : []
   const ok = needs.every((p) => permissions.includes(p))
@@ -123,7 +131,10 @@ export async function mcp(req: Request, keys?: JWTVerifyGetKey) {
       tool: needs.length ? tool : null,
       allowed: ok,
     })
-    if (ok) await tx`update fluxo.workspaces set last_call=now() where id=${workspace} and not revoked`
+    if (ok && managerId)
+      await tx`update fluxo.members set last_call=now() where workspace_id=${workspace} and id=${managerId} and not revoked`
+    else if (ok)
+      await tx`update fluxo.workspaces set last_call=now() where id=${workspace} and not revoked`
   })
   if (!ok) return deny(403, needs)
   const transport = new WebStandardStreamableHTTPServerTransport({
