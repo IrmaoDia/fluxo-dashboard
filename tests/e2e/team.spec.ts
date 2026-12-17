@@ -1,0 +1,89 @@
+import { test, expect } from '@playwright/test'
+import postgres from 'postgres'
+import { randomUUID } from 'node:crypto'
+test('vincula gestor, filtra gastos e edita a BM sem afetar o responsável', async ({
+  page: p,
+  request,
+}) => {
+  process.loadEnvFile('.env.local')
+  const url = new URL(process.env.DATABASE_URL!)
+  if (url.host !== '127.0.0.1:55437' || process.env.MIGRATION_URL)
+    throw Error('Teste somente no banco isolado')
+  url.pathname = '/fluxo_test'
+  const db = postgres(url.href)
+  const name = 'Gestor ' + Date.now()
+  const id = randomUUID()
+  const post = async (data: object) => {
+    const result = await request.post('/api/admin', {
+      headers: { origin: 'http://127.0.0.1:3101' },
+      data,
+    })
+    expect(result.ok()).toBeTruthy()
+    return result.json()
+  }
+  try {
+    await db.begin(async (tx) => {
+      await tx`create temp table signup_fixture(id uuid, email text,raw_user_meta_data jsonb) on commit drop`
+      await tx`create trigger signup after insert on signup_fixture for each row execute function fluxo.register_member()`
+      await tx`insert into signup_fixture values(${id},${id + '@example.test'},${tx.json({ fluxo_name: name, fluxo_kind: 'gestor', fluxo_platform: 'meta_ads' })})`
+    })
+  } finally {
+    await db.end()
+  }
+  const state = await (await request.get('/api/admin')).json()
+  const platform = state.platforms.find((x: { code: string }) => x.code === 'meta_ads')
+  const a = await post({
+    action: 'save',
+    key: 'accounts',
+    data: { external_id: id, platform_id: platform.id, name: 'Conta ' + id },
+  })
+  await post({
+    action: 'expense',
+    data: {
+      date: new Intl.DateTimeFormat('sv-SE', { timeZone: state.settings.timezone }).format(new Date()),
+      account_id: a.id,
+      category_id: null,
+      amount_minor: 7744,
+      currency: 'BRL',
+      campaign_name: 'Inicial',
+    },
+  })
+  await p.goto('/')
+  const rank = p.locator('.bottomGrid .tableCard')
+  await rank.getByPlaceholder('Pesquisar').fill(name)
+  await expect(rank.locator('tbody')).toContainText('0,00')
+  await rank.getByTitle('Vincular contas').click()
+  const dialog = p.getByRole('dialog')
+  const check = dialog.locator('.linkList label').filter({ hasText: id }).getByRole('checkbox')
+  const save = async () => {
+    await dialog.getByRole('button', { name: 'Salvar', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+  await check.check()
+  await dialog.getByLabel(/Conferi a identidade/).check()
+  await save()
+  await expect(rank.locator('tbody')).toContainText('77,44')
+  await p.getByRole('button', { name: 'Filtros', exact: true }).click()
+  await dialog.locator('summary').click()
+  await dialog.getByText(name, { exact: true }).click()
+  await dialog.getByText('Aplicar filtros').click()
+  await expect(p.locator('.stat0')).toContainText('77,44')
+  await expect(p.locator('.tableCard').last().locator('tbody')).toContainText(name)
+  await p.goto('/configuracoes')
+  await p.getByText('Novo portfólio').click()
+  await dialog.getByLabel('Nome da BM').fill(name)
+  await dialog.getByLabel('ID da BM').fill('00' + Date.now())
+  await check.check()
+  await save()
+  const bms = p.locator('.tableCard').first()
+  await bms.getByPlaceholder('Pesquisar').fill(name)
+  const count = bms.locator('tbody tr td').nth(2)
+  await expect(count).toHaveText('1')
+  await bms.getByTitle('Editar portfólio').click()
+  await expect(check).toBeChecked()
+  await check.uncheck()
+  await save()
+  await expect(count).toHaveText('0')
+  await p.goto('/')
+  await expect(p.locator('.stat0')).toContainText('77,44')
+})

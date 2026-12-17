@@ -44,6 +44,13 @@ it('recusa outras contas, contas anônimas e e-mails não confirmados', async ()
     expect((await POST(request('POST'))).status).toBe(403)
   }
 })
+it('uma sessão válida de gestor nunca recebe o estado ou recursos administrativos', async () => {
+  const id = 'e03c4918-b82e-44b8-9cf1-0463d0c13829'
+  getUser.mockResolvedValue({ data: { user: { ...admin, id, user_metadata: { role: 'admin' } } } })
+  getClaims.mockResolvedValue({ data: { claims: { sub: id, aud: 'authenticated' } } })
+  expect((await GET(request())).status).toBe(403)
+  expect((await POST(request('POST'))).status).toBe(403)
+})
 it('não permite outros domínios, POST externo ou produção sem administrador', async () => {
   expect((await GET(request('GET', site, 'outro.test'))).status).toBe(403)
   expect((await POST(request('POST', 'https://outro.test'))).status).toBe(403)

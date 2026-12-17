@@ -25,6 +25,8 @@ import { toast } from 'sonner'
 export type Modal = {
   type:
     | Entity
+    | 'manager'
+    | 'portfolio'
     | 'expense'
     | 'filter'
     | 'search'

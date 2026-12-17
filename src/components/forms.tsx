@@ -9,7 +9,7 @@ import { month, today, report } from '@/lib/finance'
 import { Modal, Table, usePanel, categoryName } from './shared'
 import { linked, titles } from './pages'
 import { shortCols } from './dashboard'
-import { options } from './panel'
+import { ManagerFilter, LinksForm } from './team'
 import { pages } from '@/config/pages'
 import { ImportForm, HistoryDrawer } from './import'
 import { ExpenseDate } from './expense-date'
@@ -349,7 +349,7 @@ function ExpenseForm({ id }: { id?: string }) {
   )
 }
 function FilterForm() {
-  const { s, f, filter, close } = usePanel()
+  const { f, filter, close } = usePanel()
   return (
     <form
       onSubmit={(e) => {
@@ -358,7 +358,12 @@ function FilterForm() {
         filter({
           ...f,
           currency: String(data.get('currency')),
-          ...Object.fromEntries(Object.keys(options(s)).map((k) => [k, data.getAll(k)])),
+          manager_id: data.get('manager_id') ? [String(data.get('manager_id'))] : [],
+          platform: [],
+          account_id: [],
+          category_id: [],
+          source: [],
+          tag: [],
         })
         close()
       }}
@@ -367,28 +372,7 @@ function FilterForm() {
         Moeda
         <Select name="currency" items={currencies} value={f.currency} />
       </label>
-      {Object.entries(options(s)).map(([k, [label, items]]) => (
-        <fieldset key={k}>
-          <legend>{label}</legend>
-          <div className="row">
-            {items.length ? (
-              items.map((v) => (
-                <label key={v.id} className="check">
-                  <input
-                    type="checkbox"
-                    name={k}
-                    value={v.id}
-                    defaultChecked={(f as any)[k]?.includes(v.id)}
-                  />
-                  {v.name}
-                </label>
-              ))
-            ) : (
-              <p>Sem cadastros</p>
-            )}
-          </div>
-        </fieldset>
-      ))}
+      <ManagerFilter />
       <Submit label="Aplicar filtros" />
     </form>
   )
@@ -509,6 +493,8 @@ export function Forms({ modal: m }: { modal: Modal }) {
   const now = today(s.settings.timezone),
     key = m.type
   const titlesMap = {
+    manager: 'Vincular contas ao gestor',
+    portfolio: m.id ? 'Editar portfólio' : 'Novo portfólio',
     expense: m.id ? 'Editar lançamento' : 'Novo lançamento',
     search: 'Busca rápida',
     list: m.title,
@@ -536,6 +522,8 @@ export function Forms({ modal: m }: { modal: Modal }) {
       </Dialog.Title>
       {key in entities ? (
         <EntityForm modal={m} />
+      ) : key === 'manager' || key === 'portfolio' ? (
+        <LinksForm modal={m} />
       ) : key === 'expense' ? (
         <ExpenseForm id={m.id} />
       ) : key === 'filter' ? (

@@ -63,6 +63,7 @@ export function sum(rows: Expense[]) {
 }
 export type Filter = Range & {
   currency: string
+  manager_id?: string[]
   platform?: string[]
   account_id?: string[]
   category_id?: string[]
@@ -70,14 +71,16 @@ export type Filter = Range & {
   tag?: string[]
 }
 export function filterRows(s: Catalog, rows: Expense[], f: Filter) {
-  const accounts = new Map(s.accounts.map((a) => [a.id, a.platform_id]))
+  const accounts = new Map(s.accounts.map((a) => [a.id, a]))
   return rows.filter(
     (x) =>
       x.currency === f.currency &&
       x.date >= f.from &&
       x.date <= f.to &&
       (x.granularity !== 'monthly_snapshot' || shift(month(x.date, 1), -1) <= f.to) &&
-      (!f.platform?.length || f.platform.includes(accounts.get(x.account_id)!)) &&
+      (!f.platform?.length || f.platform.includes(accounts.get(x.account_id)!.platform_id)) &&
+      (!f.manager_id?.length ||
+        f.manager_id.includes(accounts.get(x.account_id)?.manager_id || 'unassigned')) &&
       (!f.tag?.length || f.tag.some((t) => x.tag_ids.includes(t))) &&
       (['account_id', 'category_id', 'source'] as const).every(
         (k) => !f[k]?.length || f[k]?.includes(x[k] || ''),

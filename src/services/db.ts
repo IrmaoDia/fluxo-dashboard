@@ -60,8 +60,16 @@ export async function snapshot(tx: Tx, write = false): Promise<State> {
   const batches = await tx<
     Sync[]
   >`select * from fluxo.batches where workspace_id=${workspace} order by created_at desc`
+  const members = await tx<
+    State['members']
+  >`select id,name,email,kind,platform_id from fluxo.members where workspace_id=${workspace} order by created_at desc`
+  const portfolios = await tx<
+    State['portfolios']
+  >`select id,name,external_id from fluxo.portfolios where workspace_id=${workspace} order by name`
   return {
     ...catalog,
+    members,
+    portfolios,
     expenses,
     batches,
     version: String(w.version),

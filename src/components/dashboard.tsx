@@ -7,8 +7,7 @@ import {
   Flame,
   Layers3,
   ArrowUpRight,
-  ChartSpline,
-  ChartColumn,
+  Pencil,
   ChartNoAxesCombined,
   Plug,
   Eye,
@@ -45,6 +44,7 @@ import {
 } from '@/lib/finance'
 import { brand } from '@/config/brand'
 import { Choice, Table, usePanel, Category, accountName, platformName } from './shared'
+import { ManagerName } from './team'
 export function Dashboard() {
   const { s, f, fmt, open, filter, date } = usePanel()
   const rows = filterRows(s, s.expenses.filter(active), f),
@@ -59,11 +59,16 @@ export function Dashboard() {
         ? role(x) === 'warm'
         : !['sales', 'warm'].includes(role(x) || ''))
   const icons = [Wallet, ShoppingBag, Flame, Layers3]
-  const accounts = s.accounts
-    .map((a) => {
-      const items = rows.filter((x) => x.account_id === a.id)
+  const byAccount = new Map(s.accounts.map((a) => [a.id, a]))
+  const managers = [...s.members.filter((m) => m.kind === 'gestor'), undefined]
+    .filter((m) => !f.manager_id?.length || f.manager_id.includes(m?.id || 'unassigned'))
+    .map((member) => {
+      const items = rows.filter(
+        (x) => (byAccount.get(x.account_id)?.manager_id || null) === (member?.id || null),
+      )
       return {
-        ...a,
+        member,
+        name: member?.name || 'Sem gestor',
         items,
         sales: sum(items.filter((x) => match(x, 1))),
         warm: sum(items.filter((x) => match(x, 2))),
@@ -71,8 +76,8 @@ export function Dashboard() {
         total: sum(items),
       }
     })
-    .filter((a) => a.items.length)
-    .sort((a, b) => b.total - a.total)
+    .filter((a) => a.items.length || a.member)
+    .sort((a, b) => Number(!a.member) - Number(!b.member) || b.total - a.total)
   return (
     <>
       <div className="stats">
@@ -154,11 +159,12 @@ export function Dashboard() {
           {s.platforms
             .filter(
               (p) =>
-                (!p.archived_at || accounts.some((a) => a.platform_id === p.id)) &&
+                (!p.archived_at ||
+                  rows.some((x) => byAccount.get(x.account_id)?.platform_id === p.id)) &&
                 (!f.platform?.length || f.platform.includes(p.id)),
             )
             .map((p) => {
-              const n = accounts.filter((a) => a.platform_id === p.id).reduce((v, a) => v + a.total, 0)
+              const n = sum(rows.filter((x) => byAccount.get(x.account_id)?.platform_id === p.id))
               return (
                 <button key={p.id} onClick={() => filter({ ...f, platform: [p.id] })}>
                   <div>
@@ -180,33 +186,44 @@ export function Dashboard() {
             })}
         </section>
         <Table
-          title="Investimento por conta"
-          rows={accounts}
-          empty="Nenhum investimento por conta neste período."
+          title="Investimento por gestor"
+          rows={managers}
+          empty="Nenhum gestor cadastrado."
           cols={[
-            ['Conta', (a) => a.name],
-            ['Plataforma', (a) => find(s.platforms, a.platform_id)!.name],
+            ['Gestor', (a) => a.name, (a) => <ManagerName member={a.member} />],
+            ['Plataforma', (a) => find(s.platforms, a.member?.platform_id)?.name || '—'],
             ...(['sales', 'warm', 'other', 'total'] as const).map(
               (k, i) =>
                 [
                   ['Vendas', 'Aquecimento', 'Outros', 'Total'][i],
-                  (a: (typeof accounts)[number]) => a[k] / 100,
-                  (a: (typeof accounts)[number]) => fmt(a[k]),
+                  (a: (typeof managers)[number]) => a[k] / 100,
+                  (a: (typeof managers)[number]) => fmt(a[k]),
                   'num',
-                ] as import('./shared').Col<(typeof accounts)[number]>,
+                ] as import('./shared').Col<(typeof managers)[number]>,
             ),
             ['Part.', (a) => (total ? a.total / total : 0), (a) => percent(a.total, total)],
             [
               'Ações',
               () => '',
               (a) => (
-                <button
-                  title="Ver detalhes"
-                  onClick={() => open({ type: 'detail', key: 'accounts', id: a.id })}
-                >
-                  <Eye />
-                </button>
+                <div className="row">
+                  <button
+                    title="Ver detalhes"
+                    onClick={() => open({ type: 'list', title: a.name, rows: a.items })}
+                  >
+                    <Eye />
+                  </button>
+                  {a.member && (
+                    <button
+                      title="Vincular contas"
+                      onClick={() => open({ type: 'manager', id: a.member?.id })}
+                    >
+                      <Pencil />
+                    </button>
+                  )}
+                </div>
               ),
+              'stickyCell',
             ],
           ]}
         />
@@ -221,19 +238,31 @@ export function Dashboard() {
             Ver todos <ArrowRight />
           </Link>
         }
-        cols={shortCols({ s, fmt, open, date })}
+        cols={shortCols({ s, fmt, open, date }, true)}
       />
     </>
   )
 }
 type Helpers = Pick<ReturnType<typeof usePanel>, 's' | 'fmt' | 'open' | 'date'>
-export function shortCols({ s, date, fmt, open }: Helpers): import('./shared').Col<Expense>[] {
+export function shortCols(
+  { s, date, fmt, open }: Helpers,
+  manager = false,
+): import('./shared').Col<Expense>[] {
   return [
     [
       'Data',
       (x) => x.date,
       (x) => (x.granularity === 'monthly_snapshot' ? x.date.slice(0, 7) : date(x.date)),
     ],
+    ...(manager
+      ? ([
+          [
+            'Gestor',
+            (x) => find(s.members, find(s.accounts, x.account_id)?.manager_id)?.name || 'Sem gestor',
+            (x) => <ManagerName member={find(s.members, find(s.accounts, x.account_id)?.manager_id)} />,
+          ],
+        ] as import('./shared').Col<Expense>[])
+      : []),
     ['Conta', (x) => accountName(s, x.account_id)],
     ['Plataforma', (x) => platformName(s, x.account_id)],
     [
@@ -323,7 +352,7 @@ export function Evolution({
   const { s, f, fmt } = usePanel()
   const [unit, setUnit] = useState(forced === 'Mensal' || forced === 'Anual' ? forced : 'Diário'),
     [group, setGroup] = useState('Total'),
-    [bar, setBar] = useState(s.settings.chart === 'Barras'),
+    bar = s.settings.chart === 'Barras',
     [hidden, hide] = useState<string[]>([])
   const otherRange = compare || previous(f)
   const count =
@@ -388,16 +417,6 @@ export function Evolution({
             <Choice value={group} items={['Total', 'Categoria', 'Plataforma']} onChange={setGroup} />
           )}
           <Choice value={u} items={units} onChange={setUnit} />
-          {!forced && (
-            <div className="segments">
-              <button title="Linhas" className={!bar ? 'on' : ''} onClick={() => setBar(false)}>
-                <ChartSpline />
-              </button>
-              <button title="Barras" className={bar ? 'on' : ''} onClick={() => setBar(true)}>
-                <ChartColumn />
-              </button>
-            </div>
-          )}
         </div>
       </div>
       <div className="legend">

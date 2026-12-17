@@ -111,7 +111,20 @@ export const batchSchema = z.object({
 export type Batch = z.infer<typeof batchSchema>
 export type Entity = keyof typeof entities
 export type Base = { id: string; created_at: string; updated_at: string; archived_at: string | null }
-export type Catalog = { [K in Entity]: (Base & z.infer<(typeof entities)[K]> & { role?: string })[] }
+export type Catalog = {
+  [K in Entity]: (Base &
+    z.infer<(typeof entities)[K]> & { role?: string } & (K extends 'accounts'
+      ? { manager_id?: string | null; portfolio_id?: string | null }
+      : {}))[]
+}
+export type Member = {
+  id: string
+  name: string
+  email: string
+  kind: 'gestor' | 'outro'
+  platform_id: string
+}
+export type Portfolio = { id: string; name: string; external_id: string | null }
 export type Expense = Base &
   z.infer<typeof entry> & {
     category_id: string
@@ -141,6 +154,8 @@ export type Summary = {
   totals: Record<string, number>
 }
 export type State = Catalog & {
+  members: Member[]
+  portfolios: Portfolio[]
   expenses: Expense[]
   settings: z.infer<typeof settings>
   batches: Sync[]

@@ -35,6 +35,7 @@ import {
   accountName,
   platformName,
 } from './shared'
+import { TeamSettings } from './team'
 import { Evolution } from './dashboard'
 export function Records() {
   const { s, f, fmt, date, time, open, save, busy } = usePanel()
@@ -208,6 +209,8 @@ export function Catalogs({ initial }: { initial: Entity }) {
   ]
   if (key === 'accounts')
     columns.push(
+      ['Gestor', (v) => find(s.members, find(s.accounts, v.id)?.manager_id)?.name || 'Sem gestor'],
+      ['Portfólio', (v) => find(s.portfolios, find(s.accounts, v.id)?.portfolio_id)?.name || '—'],
       ['Plataforma', (v) => platformName(s, v.id)],
       ['ID externo', (v) => ('external_id' in v ? v.external_id : '')],
       ['Moeda', (v) => ('currency' in v ? v.currency : '')],
@@ -648,7 +651,7 @@ export function Settings() {
           </button>
         </div>
       </form>
-      <Catalogs initial="platforms" />
+      <TeamSettings />
     </>
   )
 }

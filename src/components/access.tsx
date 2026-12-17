@@ -27,7 +27,7 @@ export function SignOut() {
 }
 
 const screens = {
-  login: ['Entrar no Fluxo', 'Use a conta do administrador para acessar o painel.'],
+  login: ['Entrar no Fluxo', 'Use seu e-mail e senha para acessar o painel.'],
   denied: ['Acesso restrito', 'Esta conta não tem acesso ao painel. Entre com a conta autorizada.'],
   setup: [
     'Configuração pendente',
@@ -40,7 +40,15 @@ const screens = {
   forbidden: ['Endereço indisponível', 'Abra o painel pelo endereço autorizado pelo administrador.'],
 }
 
-export function AccessScreen({ access }: { access: keyof typeof screens }) {
+export function AccessScreen({
+  access,
+  allowSignup = false,
+}: {
+  access: keyof typeof screens
+  allowSignup?: boolean
+}) {
+  const [signup, toggle] = useState(false)
+  const [notice, info] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [title, description] = screens[access]
@@ -48,8 +56,44 @@ export function AccessScreen({ access }: { access: keyof typeof screens }) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     setError('')
+    info('')
     setBusy(true)
     try {
+      if (signup) {
+        const username = String(data.get('username')).trim()
+        if (!username) {
+          setError('Informe seu nome de usuário.')
+          return
+        }
+        const { data: result, error } = await createClient().auth.signUp({
+          email: String(data.get('email')).trim(),
+          password: String(data.get('password')),
+          options: {
+            emailRedirectTo: window.location.origin + '/',
+            data: {
+              fluxo_name: username,
+              fluxo_kind: data.get('kind'),
+              fluxo_platform: data.get('platform'),
+            },
+          },
+        })
+        if (error) {
+          setError(
+            error.code === 'weak_password'
+              ? 'Use uma senha mais forte.'
+              : error.status === 429
+                ? 'Muitas tentativas. Aguarde alguns minutos.'
+                : error.code === 'user_already_exists'
+                  ? 'E-mail já cadastrado. Acesse sua conta.'
+                  : 'Não foi possível criar a conta. Confira os dados ou fale com o administrador.',
+          )
+          return
+        }
+        if (result.session) return window.location.replace('/')
+        toggle(false)
+        info('Confira seu e-mail para confirmar o cadastro. Se já tem uma conta, entre abaixo.')
+        return
+      }
       const { error } = await createClient().auth.signInWithPassword({
         email: String(data.get('email')).trim(),
         password: String(data.get('password')),
@@ -62,8 +106,9 @@ export function AccessScreen({ access }: { access: keyof typeof screens }) {
       )
     } catch {
       setError('Não foi possível conectar ao serviço de login.')
+    } finally {
+      setBusy(false)
     }
-    setBusy(false)
   }
   return (
     <main className="access">
@@ -72,22 +117,82 @@ export function AccessScreen({ access }: { access: keyof typeof screens }) {
           <img src={brand.logo} alt="" />
           {brand.name}
         </div>
-        <h1 id="access-title">{title}</h1>
-        <p>{description}</p>
+        <h1 id="access-title">{signup ? 'Criar conta' : title}</h1>
+        <p>{signup ? 'Cadastre seu perfil para acompanhar seus investimentos.' : description}</p>
         {access === 'login' && (
-          <form method="post" onSubmit={login}>
+          <form method="post" key={String(signup)} onSubmit={login}>
+            {notice && <p role="status">{notice}</p>}
+            {signup && (
+              <label>
+                Nome de usuário
+                <input
+                  name="username"
+                  required
+                  maxLength={60}
+                  autoComplete="nickname"
+                  placeholder="Seu nome"
+                />
+              </label>
+            )}
             <label>
               E-mail
               <input required type="email" name="email" autoComplete="username" />
             </label>
             <label>
               Senha
-              <input required type="password" name="password" autoComplete="current-password" />
+              <input
+                required
+                type="password"
+                name="password"
+                minLength={signup ? 8 : undefined}
+                autoComplete={signup ? 'new-password' : 'current-password'}
+                placeholder={signup ? 'Mínimo de 8 caracteres' : undefined}
+              />
             </label>
+            {signup && (
+              <>
+                <label>
+                  Tipo de perfil
+                  <select name="kind" required>
+                    <option value="gestor">Gestor</option>
+                    <option value="outro">Outro</option>
+                  </select>
+                </label>
+                <label>
+                  Plataforma
+                  <select name="platform" required defaultValue="">
+                    <option value="" disabled>
+                      Selecione uma plataforma
+                    </option>
+                    <option value="meta_ads">Meta Ads</option>
+                    <option value="google_ads">Google Ads</option>
+                    <option value="tiktok_ads">TikTok Ads</option>
+                  </select>
+                </label>
+                <p className="signupNote">
+                  O administrador vincula as contas de anúncios ao seu perfil.
+                </p>
+              </>
+            )}
             {error && <p role="alert">{error}</p>}
             <button className="btn primary" disabled={busy}>
-              {busy ? 'Entrando…' : 'Entrar'} <ArrowRight />
+              {signup ? (busy ? 'Criando…' : 'Criar conta') : busy ? 'Entrando…' : 'Entrar'}{' '}
+              <ArrowRight />
             </button>
+            {allowSignup && (
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => {
+                  toggle(!signup)
+                  setError('')
+                  info('')
+                }}
+              >
+                {signup ? 'Voltar para entrar' : 'Criar conta'}
+              </button>
+            )}
           </form>
         )}
         {(access === 'denied' || access === 'database') && <SignOut />}

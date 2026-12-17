@@ -25,6 +25,14 @@ Para usar Supabase, guarde o arquivo local fora da pasta, configure um novo `.en
 4. Ajuste o período e a moeda no painel. Os totais separam BRL, USD e EUR. Em **Relatórios** use Imprimir / PDF para salvar via diálogo do navegador. Gastos operacionais abrangem o conjunto de gastos fora de vendas.
 5. Para enviar gastos pelo Claude, consulte [a configuração do conector](docs/CLAUDE_SETUP.md). Nenhuma chave da API Anthropic é necessária.
 
+## Gestores e portfólios
+
+No site, selecione **Criar conta** e informe o nome de usuário, o e-mail, a senha, o perfil e a plataforma. O painel privado do gestor permite consultar os gastos vinculados. O perfil Outro não recebe acesso financeiro. O modo local continua administrativo e só atende em loopback.
+
+- O gestor cadastrado aparece no ranking mesmo com saldo zero. O administrador usa o lápis em **Investimento por gestor** ou **Configurações → Gestores e usuários**. Confira o identificador com o gestor antes de selecionar as contas. O vínculo dá acesso a todo o histórico financeiro ativo da conta. Para transferir uma conta, remova o vínculo anterior primeiro.
+- Em **Configurações → Seus portfólios empresariais**, informe o nome e o ID empresarial da BM, selecione as contas da Meta e salve. Esses vínculos organizam o painel localmente. Desmarcar preserva o acesso do gestor e os dados no provedor.
+- Use **Filtros → Gestor** para consultar um gestor, todos ou as contas sem responsável.
+
 ## Histórico de sincronizações
 
 O lote mais recente aparece primeiro. Abra os detalhes para conferir os dados. **Desfazer importação** mantém o histórico e arquiva os lançamentos criados. **Excluir sincronização** pede confirmação e apaga definitivamente o lote, sua prévia e os lançamentos criados por ele. Os lançamentos atualizados voltam aos valores anteriores. Contas e tags são preservadas. Se houver uma edição posterior em um dos lançamentos afetados, a exclusão inteira é bloqueada.

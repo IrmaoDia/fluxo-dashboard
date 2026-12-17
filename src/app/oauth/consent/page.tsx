@@ -31,7 +31,8 @@ export default async function Consent({
   if (process.env.FLUXO_MODE !== 'private') notFound()
   const access = await panelAccess(await headers())
   if (access === 'local') notFound()
-  if (access !== 'admin') return <AccessScreen access={access} />
+  if (access !== 'admin')
+    return <AccessScreen access={typeof access === 'object' ? 'denied' : access} />
   const request = await consentRequest((await searchParams).authorization_id)
   if (request?.redirect) redirect(request.redirect)
   return (

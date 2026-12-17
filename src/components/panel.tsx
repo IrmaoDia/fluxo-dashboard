@@ -98,7 +98,11 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
     load()
     const tick = setInterval(() => {
       if (!document.hidden && !lock.current) load(true)
-    }, 15000)
+    }, 10000)
+    function refresh() {
+      if (!lock.current) load(true)
+    }
+    window.addEventListener('focus', refresh)
     function key(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
@@ -109,6 +113,7 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
     window.addEventListener('keydown', key)
     return () => {
       clearInterval(tick)
+      window.removeEventListener('focus', refresh)
       window.removeEventListener('keydown', key)
     }
   }, [])
@@ -353,6 +358,10 @@ export default function Panel({ authenticated }: { authenticated: boolean }) {
 }
 export function options(s: State) {
   return {
+    manager_id: [
+      'Gestor',
+      [...s.members.filter((m) => m.kind === 'gestor'), { id: 'unassigned', name: 'Sem gestor' }],
+    ],
     platform: ['Plataforma', s.platforms],
     account_id: ['Conta', s.accounts],
     category_id: ['Categoria', s.categories],

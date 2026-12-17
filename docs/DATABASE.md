@@ -9,6 +9,8 @@ O schema privado `fluxo` contém um único workspace com UUID fixo para o MVP. E
 | Tabela | Uso |
 | --- | --- |
 | workspaces | Preferências JSON, revisão, última autenticação e bloqueio do conector |
+| members | Perfil, plataforma e UID do Supabase Auth, com acesso concedido por conta de anúncios |
+| portfolios | Nome e ID externo da BM. Cada conta pode pertencer a um portfólio |
 | platforms, accounts | Código da plataforma e identificação externa textual da conta |
 | products | Tabela antiga preservada para recuperação de históricos e backups |
 | categories, tags | Cadastros reutilizáveis e cores |
@@ -25,6 +27,7 @@ No MVP a campanha fica no lançamento, os snapshots usam a coluna de granularida
 ## Integridade financeira
 
 - Cada centavo é representado por inteiro. O limite de um gasto é 999999999999 centavos. Valores agregados devem permanecer dentro da faixa inteira segura do JavaScript. A divisão por 100 ocorre para exibição e exportação.
+- O gestor atribuído a uma conta pode ver o histórico ativo dela. A consulta pessoal confere o UID da sessão e os vínculos no servidor. O papel de administrador é exclusivo da configuração privada da aplicação.
 - A conta é única por workspace, plataforma e ID externo. Contas com histórico preservam essa chave. O índice único financeiro combina workspace, conta interna, ID externo da campanha, data, moeda e granularidade. Rascunhos e arquivados não participam do índice nem dos totais.
 - Valores diários importados exigem ID da campanha. Gastos manuais sem esse ID representam itens avulsos. A importação bloqueia a coincidência com gastos sem ID na mesma conta, moeda e data para revisão.
 - Um snapshot representa a competência, usando o primeiro dia do mês. Sem ID da campanha cobre a conta inteira. Com ID cobre aquela campanha. O serviço rejeita sobreposições com dados diários na mesma dimensão. O painel inclui snapshots apenas em intervalos que cobrem o mês completo. Nunca reparte um acumulado entre dias.

@@ -151,6 +151,124 @@ hr {
   height: 44px;
   justify-content: center;
 }
+.access .signupNote {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.access:has([name='username']) form {
+  gap: 13px;
+  margin-top: 18px;
+}
+.memberName {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.memberName svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.memberPicker,
+.linkList {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+}
+.memberPicker summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 10px 14px;
+}
+.memberPicker[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+.memberPicker[open] summary svg.lucide {
+  transform: rotate(180deg);
+}
+.memberPicker > div,
+.linkList {
+  max-height: 42vh;
+  overflow: auto;
+  padding: 5px;
+}
+.memberPicker label.check,
+.linkList label.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px;
+  border-radius: 7px;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.memberPicker label:hover,
+.linkList label:hover {
+  background: #f8f7fb;
+}
+.memberPicker label:has(:checked),
+.linkList label:has(:checked) {
+  color: var(--primary);
+  background: var(--soft);
+}
+.memberPicker small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.linkList small {
+  display: block;
+  margin-top: 3px;
+}
+.linkList label:has(:disabled) {
+  opacity: 0.65;
+  cursor: default;
+}
+.linkList > p {
+  padding: 12px;
+}
+.profileNote {
+  padding: 16px;
+  border-radius: 12px;
+  background: #f8f7fb;
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.profileNote p:last-child {
+  margin-top: 8px;
+}
+main.personal {
+  margin: 0 auto;
+  max-width: 1040px;
+  padding: clamp(14px, 4vw, 48px);
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.personal .accessBrand {
+  margin: 0;
+}
+.personal h1 {
+  overflow-wrap: anywhere;
+  margin-bottom: 6px;
+}
+.personal .toolbar select {
+  width: auto;
+}
+.personal .block h2 {
+  font-size: 28px;
+  margin-top: -14px;
+}
+.personal .toolbar {
+  flex-wrap: wrap;
+  gap: 16px;
+}
 .access [role='alert'] {
   color: #ad2842;
 }
@@ -926,6 +1044,16 @@ tr:hover td {
 .num button {
   margin-left: auto;
 }
+.bottomGrid .tableCard :is(th, td) {
+  padding-inline: 10px;
+}
+.bottomGrid .tableCard .memberName {
+  max-width: 170px;
+  white-space: normal;
+}
+.bottomGrid .tableCard .memberName svg {
+  flex-shrink: 0;
+}
 .stickyCell {
   position: sticky;
   right: 0;
@@ -1063,7 +1191,7 @@ legend {
 legend {
   margin-bottom: 9px;
 }
-input:not([type='checkbox'], .search input),
+input:not([type='checkbox'], [type='radio'], .search input),
 select:not(.selectWrap select),
 textarea {
   background: white;
@@ -1080,7 +1208,9 @@ textarea {
 textarea {
   height: 75px;
 }
+input[type='radio'],
 input[type='checkbox'] {
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
   accent-color: var(--primary);
@@ -1207,7 +1337,7 @@ input[type='checkbox'] {
 .custom {
   flex-wrap: wrap;
 }
-.custom input:not([type='checkbox'], .search input),
+.custom input:not([type='checkbox'], [type='radio'], .search input),
 .toolbar select:not(.selectWrap select) {
   width: auto;
   max-width: 100%;

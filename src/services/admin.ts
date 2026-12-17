@@ -1,4 +1,5 @@
 import { db, read, workspace, write } from './db'
+import { saveLinks } from './team'
 import { mutate } from './expenses'
 import { validate, commit, undo, deleteSync } from './imports'
 import { ensure, text, uuid } from '@/lib/domain'
@@ -11,6 +12,9 @@ export async function detail(id: string) {
 export async function admin(body: Record<string, unknown>) {
   const action = text.parse(body.action)
   switch (action) {
+    case 'manager':
+    case 'portfolio':
+      return write('admin', action, (c) => saveLinks(c, body))
     case 'history':
       return db()`select * from fluxo.revisions where workspace_id=${workspace} and expense_id=${uuid.parse(body.id)} order by created_at desc`
     case 'detail':
@@ -22,6 +26,8 @@ export async function admin(body: Record<string, unknown>) {
           'workspaces',
           'platforms',
           'products',
+          'members',
+          'portfolios',
           'accounts',
           'categories',
           'rules',

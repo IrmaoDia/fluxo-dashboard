@@ -36,6 +36,12 @@ export async function saveEntity<K extends Entity>(
   if ('platform_id' in data && data.platform_id) available(s.platforms, data.platform_id)
   if ('category_id' in data) available(s.categories, data.category_id)
   if ('external_id' in data) {
+    const existing = find(s.accounts, id)
+    if (existing?.portfolio_id || existing?.manager_id)
+      ensure(
+        existing.platform_id === data.platform_id,
+        'Remova os vínculos antes de mudar a plataforma.',
+      )
     const same = s.accounts.find(
       (a) => a.external_id === data.external_id && a.platform_id === data.platform_id,
     )

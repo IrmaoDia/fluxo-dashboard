@@ -4,7 +4,9 @@ O painel usa Supabase Auth para o login e PostgreSQL para os dados. O Claude pod
 
 ## Supabase
 
-Em **Authentication → Users**, crie ou selecione a conta de e-mail e senha do administrador. Confirme o e-mail e copie o **User UID** para `SUPABASE_ADMIN_ID`. Mesmo se o Supabase permitir cadastros, só o UID configurado e com e-mail confirmado tem acesso.
+Em **Authentication → Users**, crie ou selecione a conta de e-mail e senha do administrador. Confirme o e-mail e copie o **User UID** para `SUPABASE_ADMIN_ID`. Somente esse UID tem acesso administrativo. O painel exige que o Supabase reconheça a conta como confirmada. O cadastro público aceita Gestor ou Outro e nunca promove administradores.
+
+Aplique as migrations com permissão para criar o gatilho de cadastro em `auth.users`. Use a URL de produção como Site URL do Supabase. Se exigir confirmação, configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para usuários externos. Antes de vincular contas, valide a identidade do gestor e seu identificador por um canal conhecido.
 
 Em **Connect**, copie a URL do projeto e a chave pública `sb_publishable_…`. Nunca coloque senha, chave secreta ou URL PostgreSQL em variáveis `NEXT_PUBLIC_*`.
 
