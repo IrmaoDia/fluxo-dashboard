@@ -1072,6 +1072,110 @@ tr:hover td {
   gap: 0;
   flex-wrap: nowrap;
 }
+.responsiveRows {
+  container-type: inline-size;
+}
+.responsiveRows .rowSort {
+  display: none;
+}
+.responsiveRows .scroll :is(th, td) {
+  padding-inline: clamp(5px, 3cqi - 26px, 16px);
+  white-space: normal;
+}
+.responsiveRows .scroll :is(th, td):first-child {
+  padding-left: 18px;
+}
+.responsiveRows th button {
+  text-align: left;
+  gap: 4px;
+}
+.responsiveRows td {
+  overflow-wrap: anywhere;
+}
+.responsiveRows .pill {
+  max-width: 100%;
+}
+@container (width >= 960px) {
+  .responsiveRows .pill {
+    min-width: 61px;
+  }
+  .responsiveRows td[data-label='Gestor'] {
+    min-width: 80px;
+  }
+  .responsiveRows td[data-label='ID externo'] {
+    min-width: 139px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+@container (960px <= width < 1150px) {
+  .responsiveRows th button {
+    max-width: 105px;
+  }
+}
+.accountActions {
+  text-align: center;
+  width: 1%;
+  border-left: 1px solid var(--line);
+}
+.accountActions .row {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+@container (width < 960px) {
+  .responsiveRows .rowSort {
+    display: flex;
+  }
+  .responsiveRows .tools {
+    width: 100%;
+  }
+  .responsiveRows .tools .search {
+    flex: 1 0 100%;
+  }
+  .responsiveRows .tools .btn {
+    flex-grow: 1;
+  }
+  .responsiveRows .scroll thead {
+    display: none;
+  }
+  .responsiveRows .scroll :is(table, tbody) {
+    display: block;
+  }
+  .responsiveRows tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 45%), 1fr));
+    gap: 12px 16px;
+    padding: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .responsiveRows .scroll td,
+  .responsiveRows .scroll td:first-child {
+    padding: 0;
+    border: 0;
+    width: auto;
+    max-width: none;
+    min-width: 0;
+  }
+  .responsiveRows td:not(:first-child, .accountActions)::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--sub);
+    font-size: 12px;
+    margin-bottom: 2px;
+  }
+  .responsiveRows td:first-child {
+    grid-column: 1 / -2;
+    align-self: center;
+  }
+  .responsiveRows .accountActions {
+    grid-column: -2 / -1;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .accountActions button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
 td button.deleteSync:not(.textBtn) {
   color: #b62e48;
 }

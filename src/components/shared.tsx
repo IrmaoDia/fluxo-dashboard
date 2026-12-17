@@ -174,6 +174,7 @@ export function Table<T>({
   limit,
   search = true,
   exp = true,
+  responsiveRows = false,
 }: {
   rows: T[]
   cols: Col<T>[]
@@ -183,6 +184,7 @@ export function Table<T>({
   limit?: number
   search?: boolean
   exp?: boolean
+  responsiveRows?: boolean
 }) {
   const { s } = usePanel()
   const [query, setQuery] = useState(''),
@@ -222,7 +224,7 @@ export function Table<T>({
       ),
     )
   return (
-    <section className="card tableCard">
+    <section className={responsiveRows ? 'card tableCard responsiveRows' : 'card tableCard'}>
       <div className="heading">
         <h2>{title}</h2>
         <div className="tools">
@@ -240,6 +242,31 @@ export function Table<T>({
             </label>
           )}
           {tools}
+          {responsiveRows && (
+            <label className="btn selectWrap rowSort">
+              Ordenar
+              <ArrowDownUp />
+              <select
+                aria-label="Ordenar por"
+                value={sorting.length ? sorting[0].id + (sorting[0].desc ? '-desc' : '-asc') : ''}
+                onChange={(e) => {
+                  const [id, direction] = e.target.value.split('-')
+                  setSorting(id ? [{ id, desc: direction === 'desc' }] : [])
+                }}
+              >
+                <option value="">Ordem padrão</option>
+                {table
+                  .getAllLeafColumns()
+                  .filter((c) => c.getCanSort())
+                  .map((c) => (
+                    <optgroup key={c.id} label={String(c.columnDef.header)}>
+                      <option value={c.id + '-asc'}>{String(c.columnDef.header)} ↑</option>
+                      <option value={c.id + '-desc'}>{String(c.columnDef.header)} ↓</option>
+                    </optgroup>
+                  ))}
+              </select>
+            </label>
+          )}
           {exp && <Export rows={output} />}
         </div>
       </div>
@@ -275,7 +302,11 @@ export function Table<T>({
             {table.getRowModel().rows.map((r) => (
               <tr key={r.id}>
                 {r.getVisibleCells().map((c, i) => (
-                  <td key={c.id} className={cols[i][3]}>
+                  <td
+                    key={c.id}
+                    className={cols[i][3]}
+                    data-label={responsiveRows ? cols[i][0] : undefined}
+                  >
                     {flexRender(c.column.columnDef.cell, c.getContext())}
                   </td>
                 ))}

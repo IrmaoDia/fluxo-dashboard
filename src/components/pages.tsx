@@ -286,7 +286,7 @@ export function Catalogs({ initial }: { initial: Entity }) {
           )}
         </div>
       ),
-      'stickyCell',
+      key === 'accounts' ? 'accountActions' : 'stickyCell',
     ],
   )
   return (
@@ -309,6 +309,7 @@ export function Catalogs({ initial }: { initial: Entity }) {
       )}
       <Table
         key={key + status + platform}
+        responsiveRows={key === 'accounts'}
         title={
           key === 'accounts'
             ? 'Contas de anúncios'

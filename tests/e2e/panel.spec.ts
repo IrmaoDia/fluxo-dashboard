@@ -96,6 +96,38 @@ test('rotas e layout responsivo', async ({ page: p }) => {
     expect(await p.evaluate(() => document.body.scrollWidth), path).toBeLessThanOrEqual(390)
   }
 })
+test('contas mostram a criação e as ações sem sobreposição', async ({ page: p, request }) => {
+  const state = await (await request.get('/api/admin')).json()
+  const platform = state.platforms.find((v: { code: string }) => v.code === 'meta_ads')
+  state.accounts = ['CC nv2', 'CC nv1'].map((name, i) => ({
+    id: String(i),
+    name,
+    platform_id: platform.id,
+    currency: 'BRL',
+    status: 'Ativa',
+    external_id: '123456789012345' + i,
+    created_at: '2026-12-17T15:00:00Z',
+  }))
+  await p.route('**/api/admin*', (route) => route.fulfill({ json: state }))
+  await p.goto('/contas')
+  const rows = p.locator('tbody tr')
+  const first = rows.first()
+  await expect(first.getByTitle('Editar')).toBeVisible()
+  for (const width of [1484, 1366, 1280, 768, 390, 320]) {
+    await p.setViewportSize({ width, height: 850 })
+    const scroll = p.locator('.scroll')
+    expect(await scroll.evaluate((el) => el.scrollWidth <= el.clientWidth), String(width)).toBe(true)
+    const date = await first.locator('[data-label="Criação"]').boundingBox()
+    const actions = await first.locator('[data-label="Ações"]').boundingBox()
+    expect(
+      date && actions && (date.x + date.width <= actions.x + 1 || actions.y + actions.height <= date.y),
+    ).toBeTruthy()
+  }
+  await p.getByLabel('Ordenar por').selectOption({ label: 'Nome ↑' })
+  await expect(first).toContainText('CC nv1')
+  await first.getByTitle('Editar').click()
+  await expect(p.getByRole('dialog').locator('[name=name]')).toHaveValue('CC nv1')
+})
 test('API privada e MCP fechado sem configuração', async ({ request }) => {
   expect(
     (

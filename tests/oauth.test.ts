@@ -79,6 +79,8 @@ it('valida o administrador, cliente e audiência do Supabase antes de liberar as
   const platform = (await read()).platforms[0]
   const [manager] = await db()`insert into fluxo.members(auth_id,name,email,kind,platform_id)
     values (${sub},'Gestor OAuth',${sub + '@example.test'},'gestor',${platform.id}) returning id`
+  expect((await read(manager.id)).integration.url).toBe(resource)
+  expect((await read()).integration.url).toBe(resource)
   expect((await call({ sub })).status).toBe(403)
   await operation({ action: 'revoke', value: false }, manager.id)
   await operation(
