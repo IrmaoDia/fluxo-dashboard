@@ -1,6 +1,45 @@
 import { test, expect } from '@playwright/test'
 import postgres from 'postgres'
 import { randomUUID } from 'node:crypto'
+
+test('admin consulta os gestores vinculados ao Claude no computador e no celular', async ({ page }) => {
+  await page.goto('/integracoes')
+  const managers = page.getByRole('button', { name: 'Gestores vinculados' })
+  await managers.click()
+  await expect(page.getByText('Nenhum gestor tem uma autorização ativa do Claude.')).toBeVisible()
+  const claude = page.getByRole('button', { name: 'Claude', exact: true })
+  await claude.click()
+  await expect(page.getByText('Configurar integração')).toBeVisible()
+  await page.route('**/api/admin', async (route) => {
+    const req = route.request()
+    if (req.method() !== 'POST' || req.postDataJSON().action !== 'managerConnections')
+      return route.continue()
+    return route.fulfill({
+      json: [
+        {
+          id: randomUUID(),
+          name: 'Maria Souza',
+          kind: 'gestor',
+          platform_id: randomUUID(),
+          email: 'maria.souza@example.test',
+          authorized_at: '2026-12-17T12:00:00Z',
+          last_call: null,
+        },
+      ],
+    })
+  })
+  await managers.click()
+  const row = page.locator('tbody tr')
+  await expect(row).toContainText('Maria Souza')
+  await expect(row).toContainText('Ainda sem uso')
+  await page.getByPlaceholder('Pesquisar').fill('outro')
+  await expect(page.getByText('Nenhum gestor encontrado.')).toBeVisible()
+  await page.getByPlaceholder('Pesquisar').fill('maria.souza@')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(row).toBeVisible()
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
 test('vincula gestor, filtra gastos e edita a BM sem afetar o responsável', async ({
   page: p,
   request,

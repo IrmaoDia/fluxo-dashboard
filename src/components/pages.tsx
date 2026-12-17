@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import {
   Plus,
@@ -20,7 +20,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Entity, find, origins, statuses, currencies, State } from '@/lib/domain'
+import { Entity, find, origins, statuses, currencies, State, type Member } from '@/lib/domain'
 import { active, filterRows, periods, previous, sum, groups, variation, Range } from '@/lib/finance'
 import {
   usePanel,
@@ -35,7 +35,7 @@ import {
   accountName,
   platformName,
 } from './shared'
-import { TeamSettings } from './team'
+import { ManagerName, TeamSettings } from './team'
 import { Evolution } from './dashboard'
 export function Records() {
   const { s, f, fmt, date, time, open, save, busy } = usePanel()
@@ -485,6 +485,99 @@ export function Syncs() {
   )
 }
 export function Integrations() {
+  const { s } = usePanel()
+  const [tab, setTab] = useState('Claude')
+  if (s.manager) return <ClaudeIntegration />
+  return (
+    <>
+      <div className="segments tabs" role="group" aria-label="Integrações">
+        {['Claude', 'Gestores vinculados'].map((name) => (
+          <button
+            key={name}
+            aria-pressed={tab === name}
+            className={tab === name ? 'on' : ''}
+            onClick={() => setTab(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {tab === 'Claude' ? <ClaudeIntegration /> : <ManagerConnections />}
+    </>
+  )
+}
+
+type ManagerConnection = Member & { authorized_at: string; last_call: string | null }
+
+function ManagerConnections() {
+  const { s, time } = usePanel()
+  const [rows, setRows] = useState<ManagerConnection[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let active = true
+    let loading = false
+    async function refresh() {
+      if (loading || document.hidden) return
+      loading = true
+      try {
+        const result = await api({ action: 'managerConnections' })
+        if (active) {
+          setRows(result)
+          setFailed(false)
+        }
+      } catch {
+        if (active) setFailed(true)
+      } finally {
+        loading = false
+      }
+    }
+    refresh()
+    const timer = setInterval(refresh, 10000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      active = false
+      clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [s])
+  if (failed)
+    return (
+      <div className="card emptyRow" role="alert">
+        Não foi possível consultar os vínculos. Tentando novamente…
+      </div>
+    )
+  if (!rows)
+    return (
+      <div className="card emptyRow" role="status">
+        Consultando vínculos…
+      </div>
+    )
+  return (
+    <Table
+      title={`Gestores vinculados ao Claude (${rows.length})`}
+      rows={rows}
+      exp={false}
+      responsiveRows
+      search={rows.length > 0}
+      empty={
+        rows.length ? 'Nenhum gestor encontrado.' : 'Nenhum gestor tem uma autorização ativa do Claude.'
+      }
+      cols={[
+        ['Gestor', (m) => m.name, (m) => <ManagerName member={m} />],
+        ['E-mail', (m) => m.email],
+        ['Plataforma', (m) => find(s.platforms, m.platform_id)?.name || '—'],
+        ['Vinculado em', (m) => m.authorized_at, (m) => time(m.authorized_at)],
+        [
+          'Último uso',
+          (m) => m.last_call || '',
+          (m) => (m.last_call ? time(m.last_call) : 'Ainda sem uso'),
+        ],
+      ]}
+    />
+  )
+}
+
+function ClaudeIntegration() {
   const { s, open, time, save } = usePanel()
   const { url, configured, last, revoked } = s.integration
   const imports = s.batches.filter((b) => b.source === 'claude_mcp' && b.status.startsWith('Concluído'))

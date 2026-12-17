@@ -1163,8 +1163,11 @@ tr:hover td {
     margin-bottom: 2px;
   }
   .responsiveRows td:first-child {
-    grid-column: 1 / -2;
+    grid-column: 1 / -1;
     align-self: center;
+  }
+  .responsiveRows tr:has(.accountActions) td:first-child {
+    grid-column: 1 / -2;
   }
   .responsiveRows .accountActions {
     grid-column: -2 / -1;

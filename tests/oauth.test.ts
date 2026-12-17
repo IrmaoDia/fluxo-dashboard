@@ -2,9 +2,58 @@ import { expect, it, vi } from 'vitest'
 import { generateKeyPair, SignJWT } from 'jose'
 import { claudeRedirect } from '@/utils/supabase/consent'
 import { mcp, metadata } from '@/lib/mcp/http'
-import { db, read } from '@/services/db'
+import * as database from '@/services/db'
 import { admin as operation } from '@/services/admin'
 import { randomUUID } from 'node:crypto'
+
+const { db, read } = database
+
+it('lista só gestores com autorização ativa do Claude, mesmo antes da primeira chamada', async () => {
+  const client = randomUUID()
+  const sub = randomUUID()
+  const action = { action: 'managerConnections', managerId: null }
+  const rollback = new Error('Desfazer dados de teste')
+  const sql = db()
+  try {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://auth.test')
+    vi.stubEnv('OAUTH_ISSUER', 'https://auth.test/auth/v1')
+    vi.stubEnv('OAUTH_CLIENT_ID', client)
+    await expect(
+      sql.begin(async (tx) => {
+        // A consulta do serviço precisa ver o esquema de teste antes do rollback.
+        vi.spyOn(database, 'db').mockReturnValue(tx as unknown as typeof sql)
+        await tx`create schema auth`
+        await tx`create table auth.oauth_clients(id uuid, redirect_uris text, deleted_at timestamptz)`
+        await tx`create table auth.oauth_consents(user_id uuid,client_id uuid,scopes text,
+        granted_at timestamptz default now(),revoked_at timestamptz)`
+        await tx`insert into auth.oauth_clients values (${client},'https://claude.ai/api/mcp/auth_callback',null)`
+        const [manager] =
+          await tx`insert into fluxo.members(auth_id,name,email,kind,platform_id,revoked)
+        select ${sub},'Gestor','gestor@example.test','gestor',id,false from fluxo.platforms limit 1 returning id`
+        await expect(operation(action, manager.id)).rejects.toThrow('Acesso restrito')
+        await tx`insert into auth.oauth_consents(user_id,client_id,scopes) values (${sub},${randomUUID()},'email')`
+        expect(await operation(action)).toHaveLength(0)
+        await tx`insert into auth.oauth_consents(user_id,client_id,scopes) values (${sub},${client},'email')`
+        expect(await operation(action)).toEqual([
+          expect.objectContaining({
+            id: manager.id,
+            authorized_at: expect.any(String),
+            last_call: null,
+          }),
+        ])
+        await tx`update fluxo.members set revoked=true where id=${manager.id}`
+        expect(await operation(action)).toHaveLength(0)
+        await tx`update fluxo.members set revoked=false,last_call=now() where id=${manager.id}`
+        await tx`update auth.oauth_consents set revoked_at=now()`
+        expect(await operation(action)).toHaveLength(0)
+        throw rollback
+      }),
+    ).rejects.toBe(rollback)
+  } finally {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  }
+})
 
 it('aceita apenas respostas OAuth para a URL cadastrada do Claude', () => {
   const callback = 'https://claude.ai/api/mcp/auth_callback'

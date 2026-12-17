@@ -1,4 +1,14 @@
-import { db, read, workspace, write, batchScope, ownsBatch, snapshot, type Tx } from './db'
+import {
+  db,
+  read,
+  workspace,
+  write,
+  batchScope,
+  ownsBatch,
+  snapshot,
+  supabaseOAuth,
+  type Tx,
+} from './db'
 import { saveLinks } from './team'
 import { mutate } from './expenses'
 import { validate, commit, undo, deleteSync } from './imports'
@@ -40,6 +50,13 @@ export async function admin(body: Record<string, unknown>, managerId?: string) {
   const action = text.parse(body.action)
   const actor = managerId ? { managerId } : 'admin'
   switch (action) {
+    case 'managerConnections':
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      if (!supabaseOAuth() || !process.env.OAUTH_CLIENT_ID) return []
+      return db()`select m.id,m.name,m.email,m.kind,m.platform_id,c.authorized_at,m.last_call
+        from fluxo.claude_connections(${process.env.OAUTH_CLIENT_ID}::uuid) c
+        join fluxo.members m on m.id=c.member_id
+        where m.workspace_id=${workspace} order by c.authorized_at desc,m.name`
     case 'manager':
     case 'portfolio':
       return write(actor, action, (c) => saveLinks(c, body))
