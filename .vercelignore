@@ -1,0 +1,8 @@
+.env*
+.local/
+.next/
+test-results/
+playwright-report/
+*.log
+node_modules/
+Fluxo-MVP.zip

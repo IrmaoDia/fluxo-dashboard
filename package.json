@@ -1,0 +1,57 @@
+{
+  "name": "fluxo",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev --webpack -H 127.0.0.1",
+    "local": "node scripts/start.mjs",
+    "build": "next build --webpack",
+    "start": "next start -H 127.0.0.1",
+    "db:local": "node scripts/local.mjs",
+    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "tsc --noEmit",
+    "seed": "tsx scripts/seed.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@radix-ui/react-dialog": "^1.3.5",
+    "@tanstack/react-table": "^8.21.3",
+    "geist": "^1.10.0",
+    "jose": "^6.3.1",
+    "lucide-react": "^1.93.0",
+    "next": "^16.5.2",
+    "papaparse": "^5.7.2",
+    "postgres": "^4.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "read-excel-file": "^9.3.29",
+    "recharts": "^3.11.3",
+    "sonner": "^2.0.8",
+    "write-excel-file": "^4.1.17",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.19.5",
+    "@types/papaparse": "^5.5.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "embedded-postgres": "^17.12.0-beta.19",
+    "postcss": "^8.5.35",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "minimatch": "11.0.13"
+  }
+}

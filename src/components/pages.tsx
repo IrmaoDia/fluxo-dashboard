@@ -1,0 +1,701 @@
+'use client'
+import Link from 'next/link'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import {
+  Plus,
+  Archive,
+  ArchiveRestore,
+  Pencil,
+  History,
+  Merge,
+  Eye,
+  Copy,
+  Download,
+  Upload,
+  Printer,
+  FlaskConical,
+  ArrowRight,
+  RefreshCw,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import { Entity, find, origins, statuses, currencies, State } from '@/lib/domain'
+import {
+  active,
+  filterRows,
+  periods,
+  previous,
+  sum,
+  report,
+  groups,
+  variation,
+  Range,
+} from '@/lib/finance'
+import {
+  usePanel,
+  Table,
+  Col,
+  Choice,
+  api,
+  download,
+  Pill,
+  Category,
+  categoryName,
+  accountName,
+  platformName,
+  productName,
+} from './shared'
+import { Evolution } from './dashboard'
+export function Records() {
+  const { s, f, fmt, date, time, open, save, busy } = usePanel()
+  const [tab, set] = useState('Ativos'),
+    [ids, select] = useState<string[]>([])
+  const rows = filterRows(s, s.expenses, f).filter((x) =>
+    tab === 'Arquivados' ? x.archived_at : tab === 'Rascunhos' ? x.draft && !x.archived_at : active(x),
+  )
+  const selected = rows.filter((x) => ids.includes(x.id)).map((x) => x.id)
+  async function bulk(data: object, items = selected) {
+    if (!confirm('Aplicar alteração a ' + items.length + ' lançamento(s)?')) return
+    if (await save({ action: 'bulk', ids: items, ...data }, false)) select([])
+  }
+  const archived = tab === 'Arquivados'
+  return (
+    <>
+      <div className="toolbar">
+        <div className="segments">
+          {['Ativos', 'Rascunhos', 'Arquivados'].map((v) => (
+            <button
+              key={v}
+              className={v === tab ? 'on' : ''}
+              onClick={() => {
+                set(v)
+                select([])
+              }}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+        <div className="row">
+          <button className="btn" onClick={() => open({ type: 'copy' })}>
+            <Copy />
+            Duplicar mês
+          </button>
+          <button className="btn" onClick={() => open({ type: 'import' })}>
+            <Upload />
+            Importar arquivo
+          </button>
+        </div>
+      </div>
+      {selected.length > 0 && (
+        <div className="row toolbar">
+          <b>{selected.length} selecionados</b>
+          {!archived && (
+            <>
+              <select value="" onChange={(e) => bulk({ category_id: e.target.value })}>
+                <option disabled value="">
+                  Alterar categoria
+                </option>
+                {s.categories
+                  .filter((x) => !x.archived_at)
+                  .map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+              </select>
+              <select value="" onChange={(e) => bulk({ product_id: e.target.value || null })}>
+                <option value="" disabled>
+                  Vincular produto
+                </option>
+                {s.products
+                  .filter((x) => !x.archived_at)
+                  .map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+              </select>
+            </>
+          )}
+          <button className="btn" disabled={busy} onClick={() => bulk({ archive: !archived })}>
+            {archived ? 'Restaurar' : 'Arquivar'}
+          </button>
+        </div>
+      )}
+      <Table
+        key={tab + JSON.stringify(f)}
+        title={tab + ' · ' + rows.length}
+        rows={rows}
+        tools={
+          rows.length ? (
+            <button
+              className="btn"
+              onClick={() => select(selected.length === rows.length ? [] : rows.map((x) => x.id))}
+            >
+              {selected.length === rows.length ? 'Desmarcar' : 'Selecionar todos'}
+            </button>
+          ) : null
+        }
+        cols={[
+          [
+            '',
+            () => '',
+            (x) => (
+              <input
+                type="checkbox"
+                aria-label={'Selecionar ' + x.campaign_name}
+                checked={ids.includes(x.id)}
+                onChange={(e) =>
+                  select(e.target.checked ? [...ids, x.id] : ids.filter((id) => id !== x.id))
+                }
+              />
+            ),
+          ],
+          [
+            'Data',
+            (x) => x.date,
+            (x) => (x.granularity === 'monthly_snapshot' ? x.date.slice(0, 7) : date(x.date)),
+          ],
+          ['Conta', (x) => accountName(s, x.account_id)],
+          ['Campanha', (x) => x.campaign_name],
+          ['Categoria', (x) => categoryName(s, x.category_id), (x) => <Category id={x.category_id} />],
+          ['Valor', (x) => x.amount_minor / 100, (x) => fmt(x.amount_minor), 'num'],
+          ['Produto', (x) => productName(s, x.product_id)],
+          ['Plataforma', (x) => platformName(s, x.account_id)],
+          ['ID da campanha', (x) => x.campaign_external_id || '—'],
+          ['ID da conta', (x) => find(s.accounts, x.account_id)!.external_id],
+          ['Tags', (x) => x.tag_ids.map((id) => find(s.tags, id)?.name).join(', ')],
+          ['Moeda', (x) => x.currency],
+          ['Origem', (x) => origins[x.source]],
+          ['Atualização', (x) => time(x.updated_at)],
+          [
+            'Ações',
+            () => '',
+            (x) => (
+              <div className="row">
+                {!archived && (
+                  <button title="Editar" onClick={() => open({ type: 'expense', id: x.id })}>
+                    <Pencil />
+                  </button>
+                )}
+                <button title="Histórico" onClick={() => open({ type: 'history', id: x.id })}>
+                  <History />
+                </button>
+                <button
+                  title={archived ? 'Restaurar' : 'Arquivar'}
+                  onClick={() => bulk({ archive: !archived }, [x.id])}
+                >
+                  {archived ? <ArchiveRestore /> : <Archive />}
+                </button>
+              </div>
+            ),
+            'stickyCell',
+          ],
+        ]}
+      />
+    </>
+  )
+}
+export const titles = {
+  categories: 'Categoria',
+  products: 'Produto',
+  tags: 'Tag',
+  rules: 'Regra',
+  accounts: 'Conta',
+  platforms: 'Plataforma',
+}
+export function Catalogs({ initial }: { initial: Entity }) {
+  const { s, save, open, fmt, time } = usePanel()
+  const [key, choose] = useState(initial),
+    [status, set] = useState('Todos'),
+    [platform, setPlatform] = useState('Todas as plataformas')
+  const items = s[key].filter(
+    (v) =>
+      (status === 'Todos' ||
+        (status === 'Arquivados'
+          ? v.archived_at
+          : !v.archived_at && (status === 'Ativos' || ('status' in v && v.status === status)))) &&
+      (key !== 'accounts' ||
+        platform === 'Todas as plataformas' ||
+        ('platform_id' in v && find(s.platforms, v.platform_id)?.name === platform)),
+  )
+  const rows = items.map((v) => ({ ...v, rows: linked(s, key, v.id) }))
+  type Row = (typeof rows)[number]
+  const name = titles[key]
+  const columns: Col<Row>[] = [
+    [
+      'Nome',
+      (v) => ('name' in v ? v.name : v.pattern),
+      (v) => <Pill color={'color' in v ? v.color : undefined}>{'name' in v ? v.name : v.pattern}</Pill>,
+    ],
+  ]
+  if (key === 'accounts')
+    columns.push(
+      ['Plataforma', (v) => platformName(s, v.id)],
+      ['ID externo', (v) => ('external_id' in v ? v.external_id : '')],
+      ['Produto padrão', (v) => ('product_id' in v ? productName(s, v.product_id) : '')],
+      ['Moeda', (v) => ('currency' in v ? v.currency : '')],
+    )
+  if (key === 'rules')
+    columns.push(
+      ['Condição', (v) => ('mode' in v ? v.mode : '')],
+      ['Destino', (v) => ('category_id' in v ? categoryName(s, v.category_id) : '')],
+      ['Prioridade', (v) => ('priority' in v ? v.priority : 0)],
+    )
+  else
+    columns.push(
+      ['Lançamentos', (v) => v.rows.length],
+      [
+        'Investimento acumulado',
+        (v) =>
+          currencies
+            .filter((c) => v.rows.some((x) => x.currency === c))
+            .map((c) => fmt(sum(v.rows.filter((x) => x.currency === c)), c))
+            .join(' · ') || fmt(0, s.settings.currency),
+      ],
+    )
+  columns.push(
+    [
+      'Status',
+      (v) =>
+        v.archived_at
+          ? 'Arquivado'
+          : 'status' in v
+            ? v.status
+            : 'enabled' in v && !v.enabled
+              ? 'Inativa'
+              : 'Ativo',
+    ],
+    ['Criação', (v) => time(v.created_at)],
+    [
+      'Ações',
+      () => '',
+      (v) => (
+        <div className="row">
+          {key !== 'rules' && (
+            <button title="Detalhes" onClick={() => open({ type: 'detail', id: v.id, key })}>
+              <Eye />
+            </button>
+          )}
+          <button title="Editar" onClick={() => open({ type: key, id: v.id })}>
+            <Pencil />
+          </button>
+          {key === 'categories' && !v.role && !v.archived_at && (
+            <button title="Mesclar" onClick={() => open({ type: 'merge', id: v.id })}>
+              <Merge />
+            </button>
+          )}
+          {v.role !== 'pending' && (
+            <button
+              title={v.archived_at ? 'Restaurar' : 'Arquivar'}
+              onClick={() => {
+                if (v.archived_at || confirm('Arquivar este cadastro e manter seu histórico?'))
+                  save({ action: 'archive', key, id: v.id, archive: !v.archived_at }, false)
+              }}
+            >
+              {v.archived_at ? <ArchiveRestore /> : <Archive />}
+            </button>
+          )}
+        </div>
+      ),
+      'stickyCell',
+    ],
+  )
+  return (
+    <>
+      {initial === 'categories' && (
+        <div className="segments tabs">
+          {(['categories', 'tags', 'rules'] as const).map((k) => (
+            <button
+              key={k}
+              className={key === k ? 'on' : ''}
+              onClick={() => {
+                choose(k)
+                set('Todos')
+              }}
+            >
+              {k === 'rules' ? 'Regras de classificação' : titles[k] + 's'}
+            </button>
+          ))}
+        </div>
+      )}
+      <Table
+        key={key + status + platform}
+        title={
+          key === 'accounts'
+            ? 'Contas de anúncios'
+            : key === 'rules'
+              ? 'Regras de classificação'
+              : name + 's'
+        }
+        rows={rows}
+        cols={columns}
+        tools={
+          <>
+            {key === 'accounts' && (
+              <Choice
+                value={platform}
+                items={['Todas as plataformas', ...s.platforms.map((p) => p.name)]}
+                onChange={setPlatform}
+              />
+            )}
+            <Choice
+              items={['Todos', 'Ativos', 'Arquivados', ...(key === 'accounts' ? statuses : [])]}
+              value={status}
+              onChange={set}
+            />
+            {key === 'rules' && (
+              <button className="btn" onClick={() => open({ type: 'rulesTest' })}>
+                <FlaskConical />
+                Testar
+              </button>
+            )}
+            <button className="btn primary" onClick={() => open({ type: key })}>
+              <Plus />
+              {key === 'products' ? 'Novo' : 'Nova'} {name.toLowerCase()}
+            </button>
+          </>
+        }
+      />
+    </>
+  )
+}
+export function linked(s: State, key: Entity, id: string) {
+  return s.expenses.filter(
+    (x) =>
+      active(x) &&
+      (key === 'products'
+        ? x.product_id === id
+        : key === 'categories'
+          ? x.category_id === id
+          : key === 'accounts'
+            ? x.account_id === id
+            : key === 'platforms'
+              ? find(s.accounts, x.account_id)?.platform_id === id
+              : x.tag_ids.includes(id)),
+  )
+}
+export function Reports() {
+  const { s, f, fmt, date } = usePanel()
+  const [g, set] = useState('Mensal'),
+    [view, show] = useState('Tabela'),
+    [custom, compare] = useState<Range>()
+  const b = g === 'Comparativo' && custom ? custom : previous(f)
+  const select = (r: Range) =>
+    filterRows(s, s.expenses.filter(active), { ...f, ...r }).filter((x) =>
+      g === 'Pendências'
+        ? find(s.categories, x.category_id)?.role === 'pending'
+        : g === 'Operacionais'
+          ? find(s.categories, x.category_id)?.role !== 'sales'
+          : true,
+    )
+  const rows = select(f),
+    other = select(b)
+  const values = report(s, rows, g)
+  const a = sum(rows),
+    old = sum(other)
+  const valid = b.from && b.to && b.from <= b.to
+  return (
+    <div className="reports">
+      <div className="toolbar">
+        <Choice value={g} onChange={set} items={[...groups]} />
+        <div className="row">
+          <Choice value={view} items={['Tabela', 'Gráfico']} onChange={show} />
+          <button className="btn" onClick={() => window.print()}>
+            <Printer />
+            Imprimir / PDF
+          </button>
+        </div>
+      </div>
+      {g === 'Comparativo' && (
+        <div className="row custom">
+          Comparar com
+          <input type="date" value={b.from} onChange={(e) => compare({ ...b, from: e.target.value })} />
+          até
+          <input type="date" value={b.to} onChange={(e) => compare({ ...b, to: e.target.value })} />
+        </div>
+      )}
+      {g === 'Operacionais' && <p>Inclui os gastos de todas as categorias exceto vendas.</p>}
+      <div className="card summary">
+        <h2>
+          {g} · {date(f.from)} – {date(f.to)}
+        </h2>
+        <strong>{fmt(a)}</strong>
+        {g === 'Comparativo' && (
+          <p>
+            {valid
+              ? fmt(old) + ' no intervalo de comparação · ' + variation(a, old)
+              : 'Confira as datas.'}
+          </p>
+        )}
+      </div>
+      {view === 'Tabela' ? (
+        g === 'Comparativo' ? (
+          <Table
+            title="Comparativo"
+            rows={[
+              { name: date(f.from) + ' – ' + date(f.to), value: a },
+              { name: date(b.from) + ' – ' + date(b.to), value: old },
+            ]}
+            cols={[
+              ['Período', (x) => x.name],
+              ['Valor (' + f.currency + ')', (x) => x.value / 100, (x) => fmt(x.value)],
+            ]}
+          />
+        ) : (
+          <Table
+            title="Investimentos"
+            rows={values}
+            cols={[
+              [g, (x) => x.name],
+              ['Lançamentos', (x) => x.count],
+              ['Valor (' + f.currency + ')', (x) => x.amount_minor / 100, (x) => fmt(x.amount_minor)],
+            ]}
+          />
+        )
+      ) : (
+        <Evolution
+          key={g}
+          rows={rows}
+          prev={other}
+          compare={b}
+          forced={
+            ['Mensal', 'Anual', 'Conta', 'Categoria', 'Produto', 'Plataforma'].includes(g) ? g : 'Total'
+          }
+        />
+      )}
+    </div>
+  )
+}
+export function Syncs() {
+  const { s, open, time, date, fmt } = usePanel()
+  return (
+    <Table
+      title="Importações"
+      rows={s.batches}
+      empty="Nenhuma importação realizada."
+      cols={[
+        [
+          'Data',
+          (v) => v.created_at,
+          (v) => (
+            <button className="textBtn" onClick={() => open({ type: 'batch', id: v.id })}>
+              {time(v.created_at)}
+            </button>
+          ),
+        ],
+        ['Origem', (v) => origins[v.source]],
+        ['Status', (v) => v.status],
+        ['Período', (v) => date(v.period_start) + ' – ' + date(v.period_end)],
+        ['Plataforma', (v) => v.platform],
+        ['Recebidos', (v) => v.summary.received],
+        ['Novos', (v) => v.summary.created],
+        ['Atualizados', (v) => v.summary.updated],
+        ['Iguais', (v) => v.summary.unchanged],
+        ['Pendentes', (v) => v.summary.pending_classification],
+        [
+          'Totais',
+          (v) =>
+            Object.entries(v.summary.totals)
+              .map(([c, n]) => fmt(n, c))
+              .join(' · '),
+        ],
+        ['Duração', (v) => v.duration + ' ms'],
+        [
+          'Ações',
+          () => '',
+          (v) => (
+            <button title="Detalhes" onClick={() => open({ type: 'batch', id: v.id })}>
+              <Eye />
+            </button>
+          ),
+          'stickyCell',
+        ],
+      ]}
+    />
+  )
+}
+export function Integrations() {
+  const { s, open, time, save } = usePanel()
+  const { url, configured, last, revoked } = s.integration
+  const imports = s.batches.filter((b) => b.source === 'claude_mcp' && b.status.startsWith('Concluído'))
+  const [test, set] = useState('Disponibilidade não testada')
+  async function check() {
+    set('Testando…')
+    try {
+      const response = await fetch(url, { method: 'GET', signal: AbortSignal.timeout(7000) })
+      set(
+        response.status === 401
+          ? 'Servidor disponível'
+          : response.status === 503
+            ? configured
+              ? 'Servidor indisponível'
+              : 'Servidor disponível, OAuth não configurado'
+            : 'Erro na integração • HTTP ' + response.status,
+      )
+    } catch {
+      set('Servidor indisponível')
+    }
+  }
+  return (
+    <section className="card block">
+      <div className="heading">
+        <h2>Claude</h2>
+        <Pill color={last && !revoked ? 'green' : 'orange'}>
+          {revoked
+            ? 'Acesso revogado'
+            : !configured
+              ? 'Não configurado'
+              : last
+                ? 'Autorizado'
+                : 'Aguardando autorização'}
+        </Pill>
+      </div>
+      <p>Consulte relatórios e envie gastos com o conector MCP do {brand.name}.</p>
+      <label>
+        URL do servidor MCP
+        <div className="row">
+          <input value={url} readOnly />
+          <button
+            className="btn"
+            onClick={() =>
+              navigator.clipboard
+                .writeText(url)
+                .then(() => toast.success('URL copiada.'))
+                .catch(() => toast.error('Copie a URL manualmente.'))
+            }
+          >
+            <Copy />
+            Copiar
+          </button>
+        </div>
+      </label>
+      <div className="row">
+        <button className="btn primary" onClick={() => open({ type: 'setup' })}>
+          Configurar integração
+        </button>
+        <button className="btn" onClick={check}>
+          <RefreshCw />
+          Testar servidor
+        </button>
+        {configured && (
+          <button
+            className="btn"
+            onClick={() => {
+              if (confirm('Alterar o acesso do conector?'))
+                save({ action: 'revoke', value: !revoked }, false)
+            }}
+          >
+            {revoked ? 'Reativar acesso' : 'Revogar acesso'}
+          </button>
+        )}
+      </div>
+      <p>{test}</p>
+      <hr />
+      <p>Última chamada autenticada • {last ? time(last) : 'Nenhuma'}</p>
+      <p>Última importação • {imports[0] ? time(imports[0].created_at) : 'Nenhuma'}</p>
+      <p>Registros recebidos • {imports.reduce((n, b) => n + b.summary.received, 0)}</p>
+      <Link className="textBtn" href="/sincronizacoes">
+        Histórico de sincronizações
+        <ArrowRight />
+      </Link>
+    </section>
+  )
+}
+import { brand } from '@/config/brand'
+
+export function Settings() {
+  const { s, save, busy } = usePanel()
+  const { register, handleSubmit } = useForm({ defaultValues: s.settings })
+  return (
+    <>
+      <form
+        className="card block"
+        onSubmit={handleSubmit((data) => save({ action: 'settings', data }, false))}
+      >
+        <h2>Preferências</h2>
+        <div className="formGrid">
+          <label>
+            Nome do workspace
+            <input required {...register('name')} />
+          </label>
+          <label>
+            Fuso horário
+            <input required {...register('timezone')} />
+          </label>
+          <label>
+            Moeda principal
+            <select {...register('currency')}>
+              {currencies.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Formato de data
+            <select {...register('date_format')}>
+              <option>DD/MM/AAAA</option>
+              <option>AAAA-MM-DD</option>
+            </select>
+          </label>
+          <label>
+            Período inicial
+            <select {...register('period')}>
+              {periods
+                .filter((p) => p !== 'Personalizado')
+                .map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Gráfico inicial
+            <select {...register('chart')}>
+              <option>Linha</option>
+              <option>Barras</option>
+            </select>
+          </label>
+          <label>
+            Registros por página
+            <input
+              type="number"
+              min={5}
+              max={100}
+              required
+              {...register('page_size', { valueAsNumber: true })}
+            />
+          </label>
+          <label className="check">
+            <input type="checkbox" {...register('auto_classify')} />
+            Classificação automática
+          </label>
+          <label className="check">
+            <input type="checkbox" {...register('compact')} />
+            Tabelas compactas
+          </label>
+        </div>
+        <div className="row">
+          <button disabled={busy} className="btn primary">
+            Salvar preferências
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              try {
+                download(new Blob([JSON.stringify(await api({ action: 'backup' }))]), 'backup.json')
+              } catch {
+                toast.error('Falha no backup.')
+              }
+            }}
+          >
+            <Download />
+            Exportar backup
+          </button>
+        </div>
+      </form>
+      <Catalogs initial="platforms" />
+    </>
+  )
+}

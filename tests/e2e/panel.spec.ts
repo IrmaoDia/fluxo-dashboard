@@ -1,0 +1,96 @@
+import { test, expect } from '@playwright/test'
+test('navegação, cadastros, inclusão, edição, filtros e gráficos', async ({ page: p }) => {
+  const name = 'E2E ' + Date.now(),
+    errors: string[] = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('response', async (r) => {
+    if (!r.ok() && r.url().includes('/api/admin')) console.log(await r.text())
+  })
+  const button = (name: string) => p.getByRole('button', { name, exact: true })
+  const go = async (name: string) => {
+    await p.getByRole('link', { name, exact: true }).first().click()
+    await expect(p.getByRole('heading', { level: 1, name })).toBeVisible()
+  }
+  await p.goto('/')
+  await expect(p.locator('.stats')).toBeVisible()
+  await go('Produtos')
+  await button('Novo produto').click()
+  await p.locator('input[name=name]').fill(name)
+  await button('Salvar').click()
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await go('Tags')
+  await button('Tags').click()
+  await button('Nova tag').click()
+  await p.locator('input[name=name]').fill(name)
+  await button('Salvar').click()
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await go('Contas de anúncios')
+  await button('Nova conta').click()
+  await p.locator('input[name=name]').fill(name)
+  await p.locator('input[name=external_id]').fill(name)
+  await p.locator('select[name=product_id]').selectOption({ label: name })
+  await button('Salvar').click()
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await button('Novo lançamento').click()
+  const select = p.locator('select[aria-label="Conta de anúncios"]')
+  await select.selectOption({ index: (await select.locator('option').count()) - 1 })
+  await p.locator('[name=campaign_name]').fill(name)
+  await p.locator('select[name=category_id]').selectOption({ label: 'Vendas' })
+  await p.locator('input[inputmode=numeric]').fill('12340')
+  await button('Salvar lançamento').click()
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await go('Lançamentos')
+  await p.getByPlaceholder('Pesquisar').fill(name)
+  await expect(p.locator('tbody')).toContainText('123,40')
+  await p.getByTitle('Editar', { exact: true }).first().click()
+  await p.locator('input[inputmode=numeric]').fill('54321')
+  await button('Salvar lançamento').click()
+  await expect(p.locator('tbody')).toContainText('543,21')
+  await go('Visão geral')
+  await expect(p.locator('.plot svg').first()).toBeVisible()
+  await button('Filtros').click()
+  await p.locator('fieldset').filter({ hasText: 'Conta' }).getByText(name, { exact: true }).click()
+  await button('Aplicar filtros').click()
+  await expect(p.locator('.stat0')).toContainText('543,21')
+  await button('Limpar filtros').click()
+  await p.locator('[aria-label="Período"]').selectOption({ label: 'Personalizado' })
+  await p.locator('.custom input').last().fill('2190-12-31')
+  await p.locator('.custom input').first().fill('2190-12-01')
+  await expect(p.locator('.emptyChart')).toBeVisible()
+  expect(errors).toEqual([])
+})
+test('rotas e layout responsivo', async ({ page: p }) => {
+  for (const width of [1920, 1440, 1366, 1280, 768, 390]) {
+    await p.setViewportSize({ width, height: 850 })
+    await p.goto('/')
+    await expect(p.locator('.stats')).toBeVisible()
+    expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await p.getByRole('button', { name: 'Menu', exact: true }).click()
+  await p.getByRole('link', { name: 'Produtos', exact: true }).click()
+  await expect(p.locator('h1')).toHaveText('Produtos')
+  for (const path of [
+    'contas',
+    'relatorios',
+    'integracoes',
+    'sincronizacoes',
+    'configuracoes',
+    'tags',
+    'lancamentos',
+  ]) {
+    await p.goto('/' + path)
+    await expect(p.locator('.content')).toBeVisible()
+    expect(await p.evaluate(() => document.body.scrollWidth), path).toBeLessThanOrEqual(390)
+  }
+})
+test('API privada e MCP fechado sem configuração', async ({ request }) => {
+  expect(
+    (
+      await request.post('/api/admin', {
+        data: { action: 'backup' },
+        headers: { origin: 'https://invalid.test' },
+      })
+    ).status(),
+  ).toBe(403)
+  expect((await request.get('/api/mcp')).status()).toBe(503)
+})
