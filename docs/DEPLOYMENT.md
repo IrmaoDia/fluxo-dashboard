@@ -4,9 +4,9 @@ O painel usa Supabase Auth para o login e PostgreSQL para os dados. O Claude pod
 
 ## Supabase
 
-Em **Authentication → Users**, crie ou selecione a conta de e-mail e senha do administrador. Confirme o e-mail e copie o **User UID** para `SUPABASE_ADMIN_ID`. Somente esse UID tem acesso administrativo. O painel exige que o Supabase reconheça a conta como confirmada. O cadastro público aceita Gestor ou Outro e nunca promove administradores.
+Em **Authentication → Users**, crie ou selecione a conta de e-mail e senha do administrador. Copie o **User UID** para `SUPABASE_ADMIN_ID`. Somente esse UID tem acesso administrativo. O painel exige que o Supabase reconheça a conta como confirmada. O cadastro público aceita Gestor ou Outro e nunca promove administradores.
 
-Aplique as migrations com permissão para criar o gatilho de cadastro em `auth.users`. Use a URL de produção como Site URL do Supabase. Se exigir confirmação, configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para usuários externos. Antes de vincular contas, valide a identidade do gestor e seu identificador por um canal conhecido.
+Aplique as migrations com permissão para criar o gatilho de cadastro em `auth.users`. Use a URL de produção como Site URL do Supabase. Em Authentication, deixe **Confirm Email** desativado para permitir entrada imediata. O Supabase marca o endereço como confirmado automaticamente. Antes de vincular contas, valide a identidade do gestor e seu identificador por um canal conhecido, pois o cadastro não comprova a posse do endereço. Configure [SMTP próprio](https://supabase.com/docs/guides/auth/auth-smtp) para enviar links de recuperação a usuários externos.
 
 Em **Connect**, copie a URL do projeto e a chave pública `sb_publishable_…`. Nunca coloque senha, chave secreta ou URL PostgreSQL em variáveis `NEXT_PUBLIC_*`.
 
@@ -34,6 +34,8 @@ Use Node 24, preset Next.js, instalação com `npm ci` e build `npm run build`. 
 | DATABASE_CA | Quando exigida | Mesmo certificado |
 
 **Painel** — Em **Environment Variables**, selecione **Production**, salve as seis primeiras variáveis da tabela e faça **Redeploy**. As variáveis públicas entram no build. As variáveis MCP e OAuth servem apenas para a integração com o Claude. No modo privado, o proxy renova os cookies. A página e a API consultam o Supabase para validar a sessão. A API exige o domínio exato de `APP_URL` e valida a origem nas alterações. Como proteção adicional, você pode usar [Deployment Protection](https://vercel.com/docs/deployment-protection).
+
+Se o login recusar a senha, abra **Esqueci minha senha** e use o link recebido no mesmo navegador em que iniciou a recuperação. A redefinição mantém o identificador e as permissões do usuário.
 
 Se aparecer **Configuração pendente**, confira o modo, a URL do painel, o UID e as duas variáveis públicas. **Endereço indisponível** indica um domínio diferente do configurado. **Banco de dados pendente** indica que o administrador entrou e falta `DATABASE_URL`. O banco local em 127.0.0.1 não é acessível pela Vercel.
 

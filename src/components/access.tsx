@@ -91,7 +91,7 @@ export function AccessScreen({
         }
         if (result.session) return window.location.replace('/')
         toggle(false)
-        info('Confira seu e-mail para confirmar o cadastro. Se já tem uma conta, entre abaixo.')
+        info('Entre com seu e-mail e senha para acessar o painel.')
         return
       }
       const { error } = await createClient().auth.signInWithPassword({
@@ -100,9 +100,11 @@ export function AccessScreen({
       })
       if (!error) return window.location.reload()
       setError(
-        error.status === 400
-          ? 'Confira o e-mail e a senha.'
-          : 'Não foi possível entrar. Tente novamente em instantes.',
+        error.code === 'invalid_credentials'
+          ? 'O e-mail ou a senha não confere. Use os dados da conta que deseja acessar.'
+          : error.status === 429
+            ? 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.'
+            : 'Não foi possível entrar. Tente novamente em instantes.',
       )
     } catch {
       setError('Não foi possível conectar ao serviço de login.')
@@ -176,6 +178,11 @@ export function AccessScreen({
               </>
             )}
             {error && <p role="alert">{error}</p>}
+            {!signup && (
+              <a className="textBtn" href="/recuperar-senha">
+                Esqueci minha senha
+              </a>
+            )}
             <button className="btn primary" disabled={busy}>
               {signup ? (busy ? 'Criando…' : 'Criar conta') : busy ? 'Entrando…' : 'Entrar'}{' '}
               <ArrowRight />
