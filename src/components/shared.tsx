@@ -68,6 +68,7 @@ export async function api(data?: object, v?: string) {
   )
   if (res.status === 204) return null
   const value = await res.json().catch(() => null)
+  if (res.status === 401 || (res.status === 403 && value?.error)) window.location.reload()
   if (!res.ok) throw Error(value?.error || 'Acesso indisponível. Verifique o servidor.')
   return value
 }

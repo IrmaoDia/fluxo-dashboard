@@ -2,7 +2,7 @@
 
 O MVP cobre um único workspace administrativo privado. Ficam para versões futuras:
 
-- Login, cadastro de gestores, permissões individuais e dashboard por gestor.
+- Cadastro de gestores, permissões individuais e dashboard por gestor.
 - Biblioteca de criativos, banco de textos e integração com Google Drive.
 - Gestão de orçamento e metas.
 - Integração direta com Meta Ads e automação de relatórios.

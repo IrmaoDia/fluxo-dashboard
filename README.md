@@ -1,6 +1,6 @@
 # Fluxo
 
-Painel administrativo em português para investimentos em tráfego pago. A raiz abre a visão geral diretamente. A instalação começa sem dados financeiros. O serviço MCP usa OAuth separado do painel.
+Painel administrativo em português para investimentos em tráfego pago. A instalação local abre a visão geral diretamente. Na Vercel, use o [guia de configuração do Supabase e do login](docs/DEPLOYMENT.md). A instalação começa sem dados financeiros. O serviço MCP usa OAuth separado do painel.
 
 ## Iniciar no computador
 
@@ -52,4 +52,4 @@ Playwright inicia o build na porta 3101. As suítes usam a base `fluxo_test`. Os
 
 ## Limites do MVP
 
-O painel é destinado a um workspace privado, sem login. Não publique a API administrativa na internet. A interface carrega os registros do workspace em memória, usa paginação local e consulta a versão a cada 15 segundos em aba visível. O objetivo é validar volumes moderados. Antes de escalar, passe consultas e agregações do painel para paginação no servidor. A integração com o Facebook ocorre no Claude. A autenticação externa e o caminho real Claude → Fluxo dependem de publicação e autorização. Veja [o contrato do MCP](docs/MCP.md).
+O painel é destinado a um workspace privado com um administrador. O modo local dispensa login e só deve rodar em loopback. O modo privado exige login pelo Supabase e verifica o UID autorizado no servidor. A interface carrega os registros do workspace em memória, usa paginação local e consulta a versão a cada 15 segundos em aba visível. O objetivo é validar volumes moderados. Antes de escalar, passe consultas e agregações do painel para paginação no servidor. A integração com o Facebook ocorre no Claude. A autenticação externa e o caminho real Claude → Fluxo dependem de publicação e autorização. Veja [o contrato do MCP](docs/MCP.md).

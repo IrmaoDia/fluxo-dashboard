@@ -25,6 +25,7 @@ import { api, Context, Modal, Choice, usePanel } from './shared'
 import { Dashboard } from './dashboard'
 import { Records, Reports, Catalogs, Syncs, Integrations, Settings } from './pages'
 import { Forms } from './forms'
+import { SignOut } from './access'
 const subtitles: Record<string, string> = {
   '/lancamentos': 'Consulte, classifique e organize os investimentos.',
   '/relatorios': 'Analise e compare seus investimentos em anúncios.',
@@ -36,7 +37,7 @@ const subtitles: Record<string, string> = {
   '/configuracoes': 'Personalize seu workspace e as preferências do painel.',
 }
 type Pref = { f: Filter; period: string }
-export default function Panel() {
+export default function Panel({ authenticated }: { authenticated: boolean }) {
   const path = usePathname(),
     page = pages.find((p) => p.path === path) || pages[0]
   const [s, setState] = useState<State>(),
@@ -202,7 +203,7 @@ export default function Panel() {
           </span>
           <div>
             <b>Administrador</b>
-            <small>Painel administrativo</small>
+            {authenticated ? <SignOut /> : <small>Painel administrativo</small>}
           </div>
         </div>
       </aside>

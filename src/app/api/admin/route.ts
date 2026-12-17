@@ -1,25 +1,21 @@
 import { admin, state, limitedBody } from '@/services/admin'
 import { message } from '@/lib/domain'
-function allowed(req: Request) {
-  const mode = process.env.FLUXO_MODE || 'local'
-  const host = req.headers.get('host')
-  const origin = req.headers.get('origin')
-  const local = host && /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)
-  if (req.headers.get('sec-fetch-site') === 'cross-site') return false
-  if (mode === 'local' && (!local || process.env.VERCEL)) return false
-  if (
-    mode === 'private' &&
-    (!process.env.APP_URL?.startsWith('https://') || host !== new URL(process.env.APP_URL).host)
-  )
-    return false
-  if (mode !== 'local' && mode !== 'private') return false
-  return (
-    req.method === 'GET' || origin === (mode === 'private' ? process.env.APP_URL : 'http://' + host)
-  )
-}
+import { panelAccess } from '@/utils/supabase/access'
+
 async function handle(req: Request) {
-  if (!allowed(req)) return new Response(null, { status: 403 })
+  if (req.headers.get('sec-fetch-site') === 'cross-site') return new Response(null, { status: 403 })
   try {
+    const access = await panelAccess(req.headers, req.method)
+    if (access !== 'admin' && access !== 'local') {
+      const status = access === 'login' ? 401 : 403
+      return Response.json(
+        {
+          error:
+            status === 401 ? 'Entre novamente para continuar.' : 'Acesso restrito ao administrador.',
+        },
+        { status, headers: { 'Cache-Control': 'private, no-store' } },
+      )
+    }
     const data =
       req.method === 'GET'
         ? await state(new URL(req.url).searchParams.get('v'))
