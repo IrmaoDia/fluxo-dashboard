@@ -395,8 +395,6 @@ export function options(s: State) {
         [...s.members.filter((m) => m.kind === 'gestor'), { id: 'unassigned', name: 'Sem gestor' }],
       ],
     }),
-    platform: ['Plataforma', s.platforms],
-    account_id: ['Conta', s.accounts],
     category_id: ['Categoria', s.categories],
     source: ['Origem', Object.entries(origins).map(([id, name]) => ({ id, name }))],
     tag: ['Tag', s.tags],
@@ -404,7 +402,11 @@ export function options(s: State) {
 }
 function Filters({ clear }: { clear: () => void }) {
   const { s, f, period, filter } = usePanel()
-  const chips = Object.entries(options(s)).flatMap(([k, [, items]]) =>
+  // Permite limpar seleções feitas pelo gráfico ou salvas antes da mudança no formulário.
+  const chipOptions = options(s)
+  chipOptions.platform = ['Plataforma', s.platforms]
+  chipOptions.account_id = ['Conta', s.accounts]
+  const chips = Object.entries(chipOptions).flatMap(([k, [, items]]) =>
     items
       .filter((v) => ((f as any)[k] || []).includes(v.id))
       .map((v) => (

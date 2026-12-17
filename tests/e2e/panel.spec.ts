@@ -46,7 +46,13 @@ test('navegação, cadastros, inclusão, edição, filtros e gráficos', async (
   await button('Filtros').click()
   await expect(p.locator('.chart .segments')).toHaveCount(0)
   await expect(p.getByText('Investimento por gestor', { exact: true })).toBeVisible()
-  await expect(p.locator('fieldset')).toHaveCount(6)
+  await expect(p.getByRole('dialog').locator('legend')).toHaveText([
+    'Gestor',
+    'Categoria',
+    'Origem',
+    'Tag',
+  ])
+  await expect(p.getByRole('dialog').locator('[name=platform], [name=account_id]')).toHaveCount(0)
   await p.locator('.memberPicker summary').click()
   await p.locator('.memberPicker').getByText('Sem gestor', { exact: true }).click()
   await button('Aplicar filtros').click()
