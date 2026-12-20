@@ -21,18 +21,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Entity, find, origins, statuses, currencies, State, type Member } from '@/lib/domain'
-import {
-  today,
-  shift,
-  active,
-  filterRows,
-  periods,
-  previous,
-  sum,
-  groups,
-  variation,
-  Range,
-} from '@/lib/finance'
+import { active, filterRows, periods, previous, sum, groups, variation, Range } from '@/lib/finance'
 import {
   usePanel,
   Table,
@@ -507,23 +496,19 @@ export function Integrations() {
   return (
     <>
       <div className="segments tabs" role="group" aria-label="Integrações">
-        {['Claude', ...(!s.manager ? ['Gestores vinculados', 'Anúncios'] : []), 'Sincronizações'].map(
-          (name) => (
-            <button
-              key={name}
-              aria-pressed={tab === name}
-              className={tab === name ? 'on' : ''}
-              onClick={() => setTab(name)}
-            >
-              {name}
-            </button>
-          ),
-        )}
+        {['Claude', ...(!s.manager ? ['Gestores vinculados'] : []), 'Sincronizações'].map((name) => (
+          <button
+            key={name}
+            aria-pressed={tab === name}
+            className={tab === name ? 'on' : ''}
+            onClick={() => setTab(name)}
+          >
+            {name}
+          </button>
+        ))}
       </div>
       {tab === 'Claude' ? (
         <ClaudeIntegration />
-      ) : tab === 'Anúncios' ? (
-        <Ads />
       ) : tab === 'Sincronizações' ? (
         <Syncs />
       ) : (
@@ -533,194 +518,6 @@ export function Integrations() {
   )
 }
 
-function Ads() {
-  const { s, save, busy, fmt } = usePanel()
-  const [ready, set] = useState<Record<string, boolean>>({})
-  const [pending, wait] = useState(false)
-  const [preview, show] = useState<{
-    validation_id: string
-    created: number
-    updated: number
-    unchanged: number
-    errors: number
-    totals: Record<string, number>
-    items: { error?: string; index: number; previous?: number; amount_minor?: number; status: string }[]
-  }>()
-  const [match, found] = useState<{
-    name: string
-    external_id: string
-    platform_id: string
-    provider_status: string
-    currency: string
-    timezone: string
-    status: string
-  }>()
-  const existing =
-    match &&
-    s.accounts.find(
-      (a) =>
-        a.platform_id === match.platform_id &&
-        a.external_id.replace(/^act_/, '').replaceAll('-', '') === match.external_id,
-    )
-  const yesterday = shift(today(s.settings.timezone), -1)
-  useEffect(() => {
-    api({ action: 'providers' })
-      .then(set)
-      .catch((e) => toast.error(e.message))
-  }, [])
-  return (
-    <section className="card block">
-      <h2>Importar campanhas por dia</h2>
-      {s.platforms.map((p) => (
-        <p key={p.id}>
-          {p.name} ·{' '}
-          {ready[p.code] ? 'Credenciais configuradas' : 'Aguardando configuração no servidor'}
-        </p>
-      ))}
-      <details>
-        <summary className="textBtn">Consultar status ou importar conta</summary>
-        <form
-          onChange={() => found(undefined)}
-          onSubmit={async (e) => {
-            e.preventDefault()
-            const d = new FormData(e.currentTarget)
-            wait(true)
-            found(undefined)
-            try {
-              found(await api({ action: 'lookupAccount', ...Object.fromEntries(d) }))
-            } catch (e) {
-              toast.error((e as Error).message)
-            } finally {
-              wait(false)
-            }
-          }}
-        >
-          <fieldset className="row" disabled={pending || busy}>
-            <label>
-              Plataforma
-              <select name="platform" required>
-                <option value="">Selecione</option>
-                {s.platforms
-                  .filter((p) => ready[p.code])
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              ID externo
-              <input name="external" required />
-            </label>
-            <button className="btn">Consultar conta</button>
-          </fieldset>
-        </form>
-        {match && (
-          <>
-            <p>
-              {match.name} · {match.currency} · {match.timezone} · Status na plataforma{' '}
-              {match.provider_status}
-            </p>
-            {existing ? (
-              <p>Já cadastrada · {existing.status}</p>
-            ) : (
-              <button
-                className="btn"
-                disabled={busy}
-                onClick={async () => {
-                  if (await save({ action: 'save', key: 'accounts', data: match }, false))
-                    found(undefined)
-                }}
-              >
-                Importar conta
-              </button>
-            )}
-          </>
-        )}
-      </details>
-      <form
-        onChange={() => show(undefined)}
-        onSubmit={async (e) => {
-          e.preventDefault()
-          const d = new FormData(e.currentTarget)
-          wait(true)
-          show(undefined)
-          try {
-            show(await api({ action: 'previewAds', ...Object.fromEntries(d) }))
-          } catch (e) {
-            toast.error((e as Error).message)
-          } finally {
-            wait(false)
-          }
-        }}
-      >
-        <fieldset className="row" disabled={busy || pending}>
-          <label>
-            Conta
-            <select name="id" required>
-              <option value="">Selecione</option>
-              {s.accounts
-                .filter((a) => !a.archived_at)
-                .map((a) => (
-                  <option
-                    key={a.id}
-                    value={a.id}
-                    disabled={!ready[find(s.platforms, a.platform_id)!.code]}
-                  >
-                    {a.name} · {a.external_id}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            De
-            <input name="from" type="date" required defaultValue={yesterday} />
-          </label>
-          <label>
-            Até
-            <input name="to" type="date" required defaultValue={yesterday} />
-          </label>
-          <button className="btn">{pending ? 'Consultando…' : 'Consultar plataforma'}</button>
-        </fieldset>
-      </form>
-      {preview && (
-        <>
-          <p>
-            {preview.created} novos · {preview.updated} atualizados · {preview.unchanged} inalterados ·{' '}
-            {preview.errors} erros
-          </p>
-          {Object.entries(preview.totals).map(([c, n]) => (
-            <b key={c}>{fmt(n, c)}</b>
-          ))}
-          {preview.items
-            .filter((i) => i.status === 'updated')
-            .map((i) => (
-              <p key={i.index}>
-                Registro {i.index} · {fmt(i.previous || 0, Object.keys(preview.totals)[0])} →{' '}
-                {fmt(i.amount_minor || 0, Object.keys(preview.totals)[0])}
-              </p>
-            ))}
-          {preview.items
-            .filter((i) => i.error)
-            .slice(0, 5)
-            .map((i, k) => (
-              <p key={k}>{i.error}</p>
-            ))}
-          <button
-            className="btn primary"
-            disabled={busy || !!preview.errors}
-            onClick={async () => {
-              if (await save({ action: 'commitAds', id: preview.validation_id }, false)) show(undefined)
-            }}
-          >
-            Confirmar importação
-          </button>
-        </>
-      )}
-    </section>
-  )
-}
 type ManagerConnection = Member & { authorized_at: string; last_call: string | null }
 
 function ManagerConnections() {

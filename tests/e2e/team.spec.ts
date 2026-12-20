@@ -4,6 +4,10 @@ import { randomUUID } from 'node:crypto'
 
 test('admin consulta os gestores vinculados ao Claude no computador e no celular', async ({ page }) => {
   await page.goto('/integracoes')
+  const tabs = page.getByRole('group', { name: 'Integrações' }).getByRole('button')
+  await expect(tabs).toHaveText(['Claude', 'Gestores vinculados', 'Sincronizações'])
+  await page.getByRole('button', { name: 'Sincronizações', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Importações', exact: true })).toBeVisible()
   const managers = page.getByRole('button', { name: 'Gestores vinculados' })
   await managers.click()
   await expect(page.getByText('Nenhum gestor tem uma autorização ativa do Claude.')).toBeVisible()
