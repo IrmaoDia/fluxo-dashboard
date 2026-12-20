@@ -1,6 +1,6 @@
 'use client'
-import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import Link from './panel-link'
+import { useEffect, useState, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import {
   Plus,
@@ -20,7 +20,16 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Entity, find, origins, statuses, currencies, State, type Member } from '@/lib/domain'
+import {
+  Entity,
+  find,
+  origins,
+  statuses,
+  currencies,
+  State,
+  type Member,
+  type Expense,
+} from '@/lib/domain'
 import { active, filterRows, periods, previous, sum, groups, variation, Range } from '@/lib/finance'
 import {
   usePanel,
@@ -45,7 +54,8 @@ export function Records() {
   const rows = filterRows(s, s.expenses, f).filter((x) =>
     tab === 'Arquivados' ? x.archived_at : tab === 'Rascunhos' ? x.draft && !x.archived_at : active(x),
   )
-  const selected = rows.filter((x) => ids.includes(x.id)).map((x) => x.id)
+  const selection = new Set(ids)
+  const selected = ids.length ? rows.filter((x) => selection.has(x.id)).map((x) => x.id) : []
   async function bulk(data: object, items = selected) {
     if (!confirm('Aplicar alteração a ' + items.length + ' lançamento(s)?')) return
     if (await save({ action: 'bulk', ids: items, ...data }, false)) select([])
@@ -128,7 +138,7 @@ export function Records() {
               <input
                 type="checkbox"
                 aria-label={'Selecionar ' + x.campaign_name}
-                checked={ids.includes(x.id)}
+                checked={selection.has(x.id)}
                 onChange={(e) =>
                   select(e.target.checked ? [...ids, x.id] : ids.filter((id) => id !== x.id))
                 }
@@ -201,7 +211,30 @@ export function Catalogs({ initial }: { initial: Entity }) {
         platform === 'Todas as plataformas' ||
         ('platform_id' in v && find(s.platforms, v.platform_id)?.name === platform)),
   )
-  const rows = items.map((v) => ({ ...v, rows: linked(s, key, v.id) }))
+  const byEntity = useMemo(() => {
+    const index = new Map<string, Expense[]>()
+    if (key === 'rules') return index
+    const platforms = new Map(s.accounts.map((a) => [a.id, a.platform_id]))
+    for (const x of s.expenses) {
+      if (!active(x)) continue
+      const ids =
+        key === 'accounts'
+          ? [x.account_id]
+          : key === 'categories'
+            ? [x.category_id]
+            : key === 'platforms'
+              ? [platforms.get(x.account_id)]
+              : x.tag_ids
+      for (const id of ids) {
+        if (!id) continue
+        const group = index.get(id)
+        if (group) group.push(x)
+        else index.set(id, [x])
+      }
+    }
+    return index
+  }, [s, key])
+  const rows = items.map((v) => ({ ...v, rows: byEntity.get(v.id) ?? [] }))
   type Row = (typeof rows)[number]
   const editable = (v: Row) => !s.manager || key === 'accounts' || v.owner_id === s.manager.id
   const name = titles[key]

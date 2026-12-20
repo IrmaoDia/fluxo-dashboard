@@ -54,14 +54,18 @@ export function ManagerFilter() {
   )
 }
 
-export function TeamSettings({ directory = false }: { directory?: boolean }) {
-  const [selected, pick] = useState(() =>
-    directory ? new URLSearchParams(window.location.search).get('id') || '' : '',
-  )
+export function TeamSettings({
+  directory = false,
+  initialManager = '',
+}: {
+  directory?: boolean
+  initialManager?: string
+}) {
+  const [selected, pick] = useState(initialManager)
   const { s, open, save, busy, f, fmt, time } = usePanel()
   const member = s.members.find((m) => m.id === selected)
   const accounts = s.accounts.filter((a) => a.manager_id === selected)
-  const rows = filterRows(s, s.expenses.filter(active), { ...f, manager_id: [selected] })
+  const rows = member ? filterRows(s, s.expenses.filter(active), { ...f, manager_id: [selected] }) : []
   const avg = pace(f, rows, today(s.settings.timezone))
   return (
     <>

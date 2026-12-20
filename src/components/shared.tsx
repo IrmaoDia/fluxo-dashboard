@@ -1,5 +1,6 @@
 'use client'
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Entity, Expense, State, find } from '@/lib/domain'
 import { Filter } from '@/lib/finance'
 import {
@@ -105,10 +106,10 @@ export async function exportData(rows: Record<string, unknown>[], name: string, 
   }
 }
 export function Export({
-  rows,
+  getRows,
   name = 'investimentos',
 }: {
-  rows: Record<string, unknown>[]
+  getRows: () => Record<string, unknown>[]
   name?: string
 }) {
   return (
@@ -119,7 +120,7 @@ export function Export({
       <select
         aria-label="Exportar"
         value=""
-        onChange={(e) => exportData(rows, name, e.target.value === 'xlsx')}
+        onChange={(e) => exportData(getRows(), name, e.target.value === 'xlsx')}
       >
         <option value="" disabled>
           Formato
@@ -213,9 +214,10 @@ export function Table<T>({
       render ? render(row.original) : accessorFn(row.original),
     enableSorting: !!header && header !== 'Ações',
   }))
-  const data = rows.filter(
-    (r) => !query || cols.some((c) => String(c[1](r)).toLowerCase().includes(query.toLowerCase())),
-  )
+  const needle = query.toLowerCase()
+  const data = needle
+    ? rows.filter((r) => cols.some((c) => String(c[1](r)).toLowerCase().includes(needle)))
+    : rows
   const table = useReactTable({
     data,
     columns,
@@ -232,13 +234,25 @@ export function Table<T>({
   useEffect(() => {
     if (page >= size && page > 0) table.setPageIndex(Math.max(0, size - 1))
   }, [page, size, table])
-  const output = table
-    .getSortedRowModel()
-    .rows.map((r) =>
-      Object.fromEntries(
-        cols.filter((c) => c[0] && c[0] !== 'Ações').map((c) => [c[0], c[1](r.original)]),
-      ),
-    )
+  const [printing, setPrinting] = useState(false)
+  const multiplePages = size > 1
+  useEffect(() => {
+    if (!multiplePages) return
+    // A tabela completa só precisa existir quando o navegador captura a impressão.
+    const before = () => flushSync(() => setPrinting(true))
+    const after = () => setPrinting(false)
+    window.addEventListener('beforeprint', before)
+    window.addEventListener('afterprint', after)
+    return () => {
+      window.removeEventListener('beforeprint', before)
+      window.removeEventListener('afterprint', after)
+    }
+  }, [multiplePages])
+  const exportCols = cols.filter((c) => c[0] && c[0] !== 'Ações')
+  const output = () =>
+    table
+      .getSortedRowModel()
+      .rows.map((r) => Object.fromEntries(exportCols.map((c) => [c[0], c[1](r.original)])))
   return (
     <section className={responsiveRows ? 'card tableCard responsiveRows' : 'card tableCard'}>
       <div className="heading">
@@ -306,7 +320,7 @@ export function Table<T>({
               </select>
             </label>
           )}
-          {exp && <Export rows={output} />}
+          {exp && <Export getRows={output} />}
         </div>
       </div>
       <div className="scroll">
@@ -354,19 +368,17 @@ export function Table<T>({
           </tbody>
         </table>
       </div>
-      {size > 1 && (
+      {printing && multiplePages && (
         <table className="printRows">
           <thead>
             <tr>
-              {cols
-                .filter((c) => c[0] && c[0] !== 'Ações')
-                .map((c) => (
-                  <th key={c[0]}>{c[0]}</th>
-                ))}
+              {exportCols.map((c) => (
+                <th key={c[0]}>{c[0]}</th>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {output.map((r, i) => (
+            {output().map((r, i) => (
               <tr key={i}>
                 {Object.values(r).map((v, j) => (
                   <td key={j}>{v}</td>

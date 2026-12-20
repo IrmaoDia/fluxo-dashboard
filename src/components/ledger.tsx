@@ -49,10 +49,11 @@ export function Ledger() {
   const accounts = s.accounts.filter(
     (a) => (!product || products[a.id] === product) && (!manager || a.manager_id === manager),
   )
+  const accountIds = new Set(accounts.map((a) => a.id))
   const scope = (id: string | null) =>
     account
-      ? id === account && accounts.some((a) => a.id === id)
-      : (!manager && !product) || accounts.some((a) => a.id === id)
+      ? id === account && accountIds.has(id)
+      : (!manager && !product) || (id != null && accountIds.has(id))
   const rows = (data || []).filter((r) => scope(r.account_id))
   const ads = valid
     ? filterRows(

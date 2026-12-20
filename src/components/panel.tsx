@@ -1,7 +1,7 @@
 'use client'
-import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState, Fragment } from 'react'
+import Link from './panel-link'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { useEffect, useRef, useState, useMemo, Fragment, useImperativeHandle, type Ref } from 'react'
 import { Toaster, toast } from 'sonner'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
@@ -45,6 +45,7 @@ const subtitles: Record<string, string> = {
   '/configuracoes': 'Personalize seu workspace e as preferências do painel.',
 }
 type Pref = { f: Filter; period: string }
+type DialogActions = { open: (modal: Modal) => void; close: () => void }
 export default function Panel({
   authenticated,
   managerName,
@@ -70,13 +71,16 @@ export default function Panel({
     document.documentElement.classList.toggle('dark', dark)
     return () => document.documentElement.classList.remove('dark')
   }, [dark])
-  const path = usePathname(),
-    page = pages.find((p) => p.path === path) || pages[0]
+  const pathname = usePathname()
+  const page = pages.find((p) => p.path === pathname && (!p.admin || !managerId)) || pages[0]
+  const path = page.path
+  const selectedManager = useSearchParams().get('id') || ''
+  const lastPath = useRef(path)
+  const dialogs = useRef<DialogActions>(null)
   const [s, setState] = useState<State>(),
     [pref, setPref] = useState<Pref>(),
     [small, collapse] = useState(false),
     [mobile, show] = useState(false),
-    [stack, modal] = useState<Modal[]>([]),
     [error, fail] = useState(''),
     [loading, spin] = useState(false),
     [busy, setBusy] = useState(false)
@@ -85,8 +89,8 @@ export default function Panel({
     isLoading = useRef(false),
     polling = useRef(false),
     seq = useRef(0)
-  const open = (m: Modal) => modal((v) => [...v, m]),
-    close = () => modal((v) => v.slice(0, -1))
+  const open = (m: Modal) => dialogs.current?.open(m),
+    close = () => dialogs.current?.close()
   function defaults(state: State, p = state.settings.period) {
     return {
       period: p,
@@ -183,9 +187,11 @@ export default function Panel({
     }
   }, [])
   useEffect(() => {
+    if (lastPath.current === path) return
+    lastPath.current = path
     if (notifications.current) notifications.current.open = false
     show(false)
-    modal([])
+    if (authenticated && !lock.current) load(true)
   }, [path])
   async function save(data: object, dismiss = true) {
     if (lock.current) return
@@ -230,8 +236,12 @@ export default function Panel({
     ? 'Última importação via ' + origins[last.source] + ' em ' + time(last.created_at)
     : 'Nenhuma importação realizada.'
   const pendingId = s?.categories.find((c) => c.role === 'pending')?.id
-  const unclassified = s?.expenses.filter((x) => active(x) && x.category_id === pendingId).length
-  const notices = s && f ? alerts(s, f.currency) : []
+  const unclassified = useMemo(
+    () => s?.expenses.filter((x) => active(x) && x.category_id === pendingId).length,
+    [s, pendingId],
+  )
+  const currency = f?.currency
+  const notices = useMemo(() => (s && currency ? alerts(s, currency) : []), [s, currency])
   const financial = ['/', '/lancamentos', '/relatorios', '/gestores'].includes(path)
   return (
     <div
@@ -266,6 +276,7 @@ export default function Panel({
                 {group && <h3>{group}</h3>}
                 <Link
                   aria-label={name}
+                  aria-current={path === href ? 'page' : undefined}
                   href={href}
                   title={name}
                   className={path === href ? 'active' : ''}
@@ -388,10 +399,10 @@ export default function Panel({
               fmt: (v, c = f.currency) => money(v, c),
             }}
           >
-            <div className="content">
+            <div className="content" key={path}>
               <div className="pageTitle">
                 <div>
-                  <h1>{page.name}</h1>
+                  <h1 aria-live="polite">{page.name}</h1>
                   <p>
                     {path === '/' && <Clock3 size={14} />}
                     {subtitles[path] || status}
@@ -449,7 +460,7 @@ export default function Panel({
               ) : path === '/financeiro' && !managerId ? (
                 <Ledger />
               ) : path === '/gestores' && !managerId ? (
-                <TeamSettings directory />
+                <TeamSettings key={selectedManager} directory initialManager={selectedManager} />
               ) : path === '/atividades' && !managerId ? (
                 <Activities />
               ) : path === '/configuracoes' ? (
@@ -514,36 +525,43 @@ export default function Panel({
                 <Catalogs key={path} initial={path === '/contas' ? 'accounts' : 'categories'} />
               )}
             </div>
-            {stack.map((m, i) => (
-              <Dialog.Root
-                key={i}
-                open
-                onOpenChange={(v) => {
-                  if (!v && !busy) close()
-                }}
-              >
-                <Dialog.Portal>
-                  <Dialog.Overlay className="overlay" />
-                  <Dialog.Content
-                    className={
-                      'drawer ' +
-                      (['list', 'detail', 'batch', 'history'].includes(m.type) ? 'wide' : '')
-                    }
-                    aria-describedby={undefined}
-                  >
-                    <Dialog.Close aria-label="Fechar" className="icon close">
-                      <X />
-                    </Dialog.Close>
-                    <Forms modal={m} />
-                  </Dialog.Content>
-                </Dialog.Portal>
-              </Dialog.Root>
-            ))}
+            <PanelDialogs key={'dialogs:' + path} ref={dialogs} />
           </Context.Provider>
         )}
       </main>
     </div>
   )
+}
+
+function PanelDialogs({ ref }: { ref: Ref<DialogActions> }) {
+  const { busy } = usePanel()
+  const [stack, modal] = useState<Modal[]>([])
+  const close = () => modal((v) => v.slice(0, -1))
+  useImperativeHandle(ref, () => ({ open: (m) => modal((v) => [...v, m]), close }), [])
+  return stack.map((m, i) => (
+    <Dialog.Root
+      key={i}
+      open
+      onOpenChange={(v) => {
+        if (!v && !busy) close()
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="overlay" />
+        <Dialog.Content
+          className={
+            'drawer ' + (['list', 'detail', 'batch', 'history'].includes(m.type) ? 'wide' : '')
+          }
+          aria-describedby={undefined}
+        >
+          <Dialog.Close aria-label="Fechar" className="icon close">
+            <X />
+          </Dialog.Close>
+          <Forms modal={m} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  ))
 }
 export function options(s: State) {
   return {

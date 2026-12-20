@@ -1536,7 +1536,7 @@ form {
   box-shadow: -8px 0 48px #1205230f;
   overflow: auto;
   padding: 26px;
-  animation: slide 0.2s ease;
+  animation: slide 140ms ease-out;
 }
 .drawer.wide {
   width: min(880px, 100%);
@@ -1774,8 +1774,24 @@ pre {
 }
 @keyframes slide {
   from {
-    transform: translateX(30px);
-    opacity: 0;
+    transform: translateX(14px);
+    opacity: 0.7;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .shell .content {
+    animation: sectionEnter 120ms ease-out;
+  }
+}
+@keyframes sectionEnter {
+  from {
+    opacity: 0.85;
+    transform: translateY(3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation: none;
   }
 }
 @keyframes spin {

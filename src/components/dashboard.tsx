@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from './panel-link'
 import { Fragment, useState } from 'react'
 import {
   Wallet,
@@ -49,10 +49,12 @@ import { Choice, Table, usePanel, Category, accountName, platformName, type Col 
 import { ManagerName } from './team'
 export function Dashboard() {
   const { s, f, fmt, open, filter, date } = usePanel()
-  const rows = filterRows(s, s.expenses.filter(active), f),
-    prev = filterRows(s, s.expenses.filter(active), { ...f, ...previous(f) })
+  const activeRows = s.expenses.filter(active)
+  const rows = filterRows(s, activeRows, f),
+    prev = filterRows(s, activeRows, { ...f, ...previous(f) })
   const total = sum(rows)
-  const role = (x: Expense) => find(s.categories, x.category_id)?.role
+  const roles = new Map(s.categories.map((c) => [c.id, c.role]))
+  const role = (x: Expense) => roles.get(x.category_id)
   const pending = rows.filter((x) => role(x) === 'pending')
   const trend = pace(f, rows, today(s.settings.timezone))
   const match = (x: Expense, i: number) =>
@@ -64,12 +66,19 @@ export function Dashboard() {
         : !['sales', 'warm'].includes(role(x) || ''))
   const icons = [Wallet, ShoppingBag, Flame, Layers3]
   const byAccount = new Map(s.accounts.map((a) => [a.id, a]))
+  const grouped = new Map<string | null, Expense[]>()
+  for (const row of rows) {
+    const id = s.manager ? row.account_id : (byAccount.get(row.account_id)?.manager_id ?? null)
+    const items = grouped.get(id)
+    if (items) items.push(row)
+    else grouped.set(id, [row])
+  }
   const groups = s.manager
     ? s.accounts.map((account) => ({
         account,
         member: undefined,
         name: account.name,
-        items: rows.filter((x) => x.account_id === account.id),
+        items: grouped.get(account.id) ?? [],
       }))
     : [...s.members.filter((m) => m.kind === 'gestor'), undefined]
         .filter((m) => !f.manager_id?.length || f.manager_id.includes(m?.id || 'unassigned'))
@@ -77,9 +86,7 @@ export function Dashboard() {
           account: undefined,
           member,
           name: member?.name || 'Sem gestor',
-          items: rows.filter(
-            (x) => (byAccount.get(x.account_id)?.manager_id || null) === (member?.id || null),
-          ),
+          items: grouped.get(member?.id ?? null) ?? [],
         }))
   const investments = groups
     .map(({ account, member, name, items }) => {
