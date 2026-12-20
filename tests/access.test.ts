@@ -117,6 +117,16 @@ it('usa o perfil da sessão para os cadastros, importações, histórico e backu
   expect(empty.manager.id).toBe(a.id)
   expect(empty.members).toEqual([])
   expect(empty.accounts).toEqual([])
+  await post({ action: 'avatar', id: 'gestor-ia', migrateFrom: a.id })
+  await post({ action: 'avatar', id: 'editor', managerId: b.id })
+  await post({ action: 'avatar', id: 'gestor-ia', migrateFrom: a.id })
+  await post({ action: 'avatar', id: 'editor', migrateFrom: b.id }, false)
+  await post({ action: 'avatar', id: '/foto.jpg' }, false)
+  const updated = await read()
+  expect(updated.members.find((m) => m.id === a.id)?.avatar).toBe('editor')
+  expect(updated.members.find((m) => m.id === b.id)?.avatar).toBeNull()
+  expect(updated.adminAvatar).toBe(original.adminAvatar)
+  expect((await read(a.id)).settings).toEqual(original.settings)
   const account = await post({
     action: 'save',
     key: 'accounts',
@@ -187,6 +197,7 @@ it('usa o perfil da sessão para os cadastros, importações, histórico e backu
   expect(mine.accounts).toHaveLength(2)
   expect(mine.expenses[0].category_id).toBe(category.id)
   expect(mine.settings.name).toBe(a.auth_id)
+  expect(mine.manager.avatar).toBe('editor')
   expect(mine.batches[0].editable).toBe(true)
   const id = mine.expenses[0].id
   expect(await post({ action: 'history', id })).toHaveLength(1)

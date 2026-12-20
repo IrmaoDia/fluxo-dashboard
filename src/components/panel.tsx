@@ -59,27 +59,12 @@ export default function Panel({
   const [dark, setDark] = useState(false)
   const notifications = useRef<HTMLDetailsElement>(null)
   const profileKey = 'fluxo:profile:' + (managerId || 'admin')
-  const [localPhoto, photo] = useState('')
-  async function saveAvatar(src: string, id?: string) {
-    if (!managerId && (id || s?.adminAvatar)) {
-      const result = await save({ action: 'avatar', id: id ?? null }, false)
-      if (!result?.ok) return
-    }
-    try {
-      if (src) localStorage.setItem(profileKey, src)
-      else localStorage.removeItem(profileKey)
-      photo(src)
-    } catch {
-      toast.error('Não foi possível salvar a foto neste navegador.')
-    }
-  }
   function changeTheme(enabled: boolean) {
     setDark(enabled)
     localStorage.setItem(profileKey + ':dark', enabled ? '1' : '0')
   }
   useEffect(() => {
     setDark(localStorage.getItem(profileKey + ':dark') === '1')
-    photo(localStorage.getItem(profileKey) || '')
   }, [profileKey])
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -97,8 +82,9 @@ export default function Panel({
     [mobile, show] = useState(false),
     [error, fail] = useState(''),
     [busy, setBusy] = useState(false)
-  const current = avatars.find((a) => (managerId ? a.src === localPhoto : a.id === s?.adminAvatar))
-  const avatar = current?.src || localPhoto
+  const avatarId = s?.manager ? s.manager.avatar : s?.adminAvatar
+  const current = avatars.find((a) => a.id === avatarId)
+  const avatar = current?.src
   const lock = useRef(false),
     version = useRef(''),
     isLoading = useRef(false),
@@ -161,7 +147,20 @@ export default function Panel({
   }
   useEffect(() => {
     collapse(localStorage.getItem('fluxo:small') === '1')
-    load()
+    async function initialize() {
+      const saved = managerId && localStorage.getItem(profileKey)
+      const previous = saved && avatars.find((a) => a.src === saved)
+      if (previous) {
+        try {
+          await api({ action: 'avatar', id: previous.id, migrateFrom: managerId })
+          localStorage.removeItem(profileKey)
+        } catch {
+          // Mantém a escolha local para tentar novamente no próximo acesso.
+        }
+      }
+      await load()
+    }
+    void initialize()
     const tick = setInterval(() => {
       if (!document.hidden && !lock.current && !isLoading.current) load(true)
     }, 30000)
@@ -473,19 +472,11 @@ export default function Panel({
                   <section className="card block">
                     <h2>Meu perfil</h2>
                     <AvatarSettings
-                      key={current?.id || (localPhoto ? 'photo' : 'blank')}
+                      key={current?.id || 'blank'}
                       current={current?.id}
-                      photo={localPhoto}
                       busy={busy}
-                      onSave={(id) =>
-                        saveAvatar(managerId ? avatars.find((a) => a.id === id)!.src : '', id)
-                      }
+                      onSave={(id) => save({ action: 'avatar', id }, false)}
                     />
-                    <p className="avatarNote">
-                      {managerId
-                        ? 'As preferências do perfil ficam neste navegador.'
-                        : 'O avatar acompanha sua conta. A foto enviada e o tema ficam neste navegador.'}
-                    </p>
                     <div className="row">
                       <label className="check">
                         <input
@@ -495,33 +486,6 @@ export default function Panel({
                         />
                         Modo escuro
                       </label>
-                      <label>
-                        Foto do perfil{' '}
-                        <input
-                          type="file"
-                          disabled={busy}
-                          accept="image/png,image/jpeg,image/webp"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0]
-                            e.target.value = ''
-                            if (!file) return
-                            if (
-                              file.size > 250000 ||
-                              !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
-                            )
-                              return void toast.error('Use PNG, JPG ou WebP de até 250 KB.')
-                            const reader = new FileReader()
-                            reader.onload = () => saveAvatar(String(reader.result))
-                            reader.onerror = () => toast.error('Não foi possível ler a imagem.')
-                            reader.readAsDataURL(file)
-                          }}
-                        />
-                      </label>
-                      {avatar && (
-                        <button className="btn" disabled={busy} onClick={() => saveAvatar('')}>
-                          Remover foto
-                        </button>
-                      )}
                     </div>
                   </section>
                 </>

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { LogOut, ArrowRight } from 'lucide-react'
 import { brand } from '@/config/brand'
 import { createClient } from '@/utils/supabase/client'
+import { supabaseKey, supabaseUrl } from '@/utils/supabase/config'
 
 export function SignOut() {
   const [busy, setBusy] = useState(false)
@@ -27,7 +28,7 @@ export function SignOut() {
 }
 
 const screens = {
-  login: ['Entrar no Fluxo', 'Use seu e-mail e senha para acessar o painel.'],
+  login: ['Entrar no Fluxo', ''],
   denied: ['Acesso restrito', 'Esta conta não tem acesso ao painel. Entre com a conta autorizada.'],
   setup: [
     'Configuração pendente',
@@ -47,11 +48,42 @@ export function AccessScreen({
   access: keyof typeof screens
   allowSignup?: boolean
 }) {
-  const [signup, toggle] = useState(false)
+  const [mode, setMode] = useState<'link' | 'password' | 'signup'>(allowSignup ? 'link' : 'password')
+  const signup = mode === 'signup'
+  const [email, setEmail] = useState('')
   const [notice, info] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [title, description] = screens[access]
+  function switchMode(next: typeof mode) {
+    setMode(next)
+    setError('')
+    info('')
+  }
+  async function google() {
+    setBusy(true)
+    setError('')
+    info('')
+    try {
+      const settings = await fetch(supabaseUrl + '/auth/v1/settings', {
+        headers: { apikey: supabaseKey! },
+        cache: 'no-store',
+      })
+      if (settings.ok && (await settings.json()).external?.google === false) {
+        setError('O acesso com Google ainda não está disponível. Entre com seu e-mail.')
+        return
+      }
+      const { error } = await createClient().auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin + '/' },
+      })
+      if (error) throw error
+    } catch {
+      setError('Não foi possível entrar com Google. Tente novamente ou use seu e-mail.')
+    } finally {
+      setBusy(false)
+    }
+  }
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -59,6 +91,20 @@ export function AccessScreen({
     info('')
     setBusy(true)
     try {
+      if (mode === 'link') {
+        const { error } = await createClient().auth.signInWithOtp({
+          email: email.trim(),
+          options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + '/' },
+        })
+        if (error && error.status === 429) setError('Aguarde alguns minutos antes de pedir outro link.')
+        else if (error && error.code !== 'otp_disabled' && error.code !== 'user_not_found')
+          setError('Não foi possível enviar o link. Tente entrar com senha.')
+        else
+          info(
+            'Se o e-mail estiver cadastrado, você receberá um link. Abra-o neste navegador para entrar.',
+          )
+        return
+      }
       if (signup) {
         const username = String(data.get('username')).trim()
         if (!username) {
@@ -90,8 +136,8 @@ export function AccessScreen({
           return
         }
         if (result.session) return window.location.replace('/')
-        toggle(false)
-        info('Entre com seu e-mail e senha para acessar o painel.')
+        switchMode('password')
+        info('Confira seu e-mail para confirmar a conta e entrar.')
         return
       }
       const { error } = await createClient().auth.signInWithPassword({
@@ -113,16 +159,27 @@ export function AccessScreen({
     }
   }
   return (
-    <main className="access">
+    <main className={access === 'login' ? 'access loginScreen' : 'access'}>
       <section aria-labelledby="access-title">
         <div className="accessBrand">
           <img src={brand.logo} alt="" />
           {brand.name}
         </div>
-        <h1 id="access-title">{signup ? 'Criar conta' : title}</h1>
-        <p>{signup ? 'Cadastre seu perfil para acompanhar seus investimentos.' : description}</p>
+        <h1 className={access === 'login' && !signup ? 'sr-only' : ''} id="access-title">
+          {signup ? 'Criar conta' : title}
+        </h1>
+        {access !== 'login' && <p>{description}</p>}
         {access === 'login' && (
-          <form method="post" key={String(signup)} onSubmit={login}>
+          <form method="post" key={mode} onSubmit={login}>
+            {allowSignup && !signup && (
+              <>
+                <button className="btn googleLogin" type="button" onClick={google} disabled={busy}>
+                  <img src="/google.svg" width="18" height="18" alt="" />
+                  Continuar com Google
+                </button>
+                <div className="loginDivider">ou use seu e-mail</div>
+              </>
+            )}
             {notice && <p role="status">{notice}</p>}
             {signup && (
               <label>
@@ -138,19 +195,28 @@ export function AccessScreen({
             )}
             <label>
               E-mail
-              <input required type="email" name="email" autoComplete="username" />
-            </label>
-            <label>
-              Senha
               <input
                 required
-                type="password"
-                name="password"
-                minLength={signup ? 8 : undefined}
-                autoComplete={signup ? 'new-password' : 'current-password'}
-                placeholder={signup ? 'Mínimo de 8 caracteres' : undefined}
+                type="email"
+                name="email"
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
             </label>
+            {mode !== 'link' && (
+              <label>
+                Senha
+                <input
+                  required
+                  type="password"
+                  name="password"
+                  minLength={signup ? 8 : undefined}
+                  autoComplete={signup ? 'new-password' : 'current-password'}
+                  placeholder={signup ? 'Mínimo de 8 caracteres' : undefined}
+                />
+              </label>
+            )}
             {signup && (
               <>
                 <label>
@@ -178,28 +244,42 @@ export function AccessScreen({
               </>
             )}
             {error && <p role="alert">{error}</p>}
-            {!signup && (
-              <a className="textBtn" href="/recuperar-senha">
+            {mode === 'password' && (
+              <a className="loginLink forgotLink" href="/recuperar-senha">
                 Esqueci minha senha
               </a>
             )}
             <button className="btn primary" disabled={busy}>
-              {signup ? (busy ? 'Criando…' : 'Criar conta') : busy ? 'Entrando…' : 'Entrar'}{' '}
+              {busy
+                ? 'Aguarde…'
+                : signup
+                  ? 'Criar conta'
+                  : mode === 'link'
+                    ? 'Enviar link de acesso'
+                    : 'Entrar'}{' '}
               <ArrowRight />
             </button>
-            {allowSignup && (
+            {allowSignup && !signup && (
               <button
+                className="loginLink"
                 type="button"
-                className="btn"
                 disabled={busy}
-                onClick={() => {
-                  toggle(!signup)
-                  setError('')
-                  info('')
-                }}
+                onClick={() => switchMode(mode === 'link' ? 'password' : 'link')}
               >
-                {signup ? 'Voltar para entrar' : 'Criar conta'}
+                {mode === 'link' ? 'Entrar com senha' : 'Receber link por e-mail'}
               </button>
+            )}
+            {allowSignup && (
+              <div className="loginSwitch">
+                {signup ? 'Já tem uma conta?' : 'Ainda não tem conta?'}{' '}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => switchMode(signup ? 'password' : 'signup')}
+                >
+                  {signup ? 'Entrar' : 'Criar conta'}
+                </button>
+              </div>
             )}
           </form>
         )}

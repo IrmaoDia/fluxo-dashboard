@@ -56,14 +56,21 @@ export async function admin(body: Record<string, unknown>, managerId?: string) {
   const actor = managerId ? { managerId } : 'admin'
   switch (action) {
     case 'avatar': {
-      ensure(!managerId, 'Acesso restrito ao administrador.')
+      if (body.migrateFrom !== undefined)
+        ensure(managerId && body.migrateFrom === managerId, 'Perfil diferente da sessão atual.')
       const id = body.id
       ensure(
         id === null || (typeof id === 'string' && avatars.some((a) => a.id === id)),
         'Avatar inválido.',
       )
-      return write(actor, action, async ({ tx }) => {
-        await tx`update fluxo.workspaces set settings=(settings - 'admin_avatar') || ${tx.json(id === null ? {} : { admin_avatar: id })}::jsonb where id=${workspace}`
+      return write(actor, action, async ({ tx, s }) => {
+        if (s.manager) {
+          if (body.migrateFrom && s.manager.avatar) return { ok: true }
+          await tx`update fluxo.members set settings=coalesce(settings, '{}'::jsonb) || ${tx.json({ avatar: id })}::jsonb
+            where workspace_id=${workspace} and id=${s.manager.id}`
+        } else {
+          await tx`update fluxo.workspaces set settings=(settings - 'admin_avatar') || ${tx.json(id === null ? {} : { admin_avatar: id })}::jsonb where id=${workspace}`
+        }
         return { ok: true }
       })
     }

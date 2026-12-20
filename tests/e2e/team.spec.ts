@@ -69,6 +69,7 @@ test('vincula gestor, filtra gastos e edita a BM sem afetar o responsável', asy
       await tx`create temp table signup_fixture(id uuid, email text,raw_user_meta_data jsonb) on commit drop`
       await tx`create trigger signup after insert on signup_fixture for each row execute function fluxo.register_member()`
       await tx`insert into signup_fixture values(${id},${id + '@example.test'},${tx.json({ fluxo_name: name, fluxo_kind: 'gestor', fluxo_platform: 'meta_ads' })})`
+      await tx`update fluxo.members set settings=${tx.json({ avatar: 'gestor-ia' })} where auth_id=${id}`
     })
   } finally {
     await db.end()
@@ -95,6 +96,9 @@ test('vincula gestor, filtra gastos e edita a BM sem afetar o responsável', asy
   const rank = p.locator('.bottomGrid .tableCard')
   await rank.getByPlaceholder('Pesquisar').fill(name)
   await expect(rank.locator('tbody')).toContainText('0,00')
+  const avatar = rank.locator('.managerAvatar')
+  await expect(avatar.locator('img')).toHaveAttribute('src', '/avatars/gestor-ia.png')
+  await expect(avatar.getByTitle('Meta Ads').locator('svg')).toBeVisible()
   await expect(rank.locator('thead th')).toHaveText([
     'Gestor',
     'Plataforma',

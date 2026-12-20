@@ -6,13 +6,36 @@ import { Logo } from './dashboard'
 import { active, filterRows, previous, pace, today, sum } from '@/lib/finance'
 import { Evolution } from './dashboard'
 import { api, Table, usePanel, type Modal } from './shared'
+import avatars from '../../public/avatars/avatars.json'
 
-export function ManagerName({ member }: { member?: Member }) {
+export function ManagerName({ member, showAvatar = false }: { member?: Member; showAvatar?: boolean }) {
   const { s } = usePanel()
   const p = find(s.platforms, member?.platform_id)
+  const avatar = showAvatar && avatars.find((a) => a.id === member?.avatar)
   return (
     <span className="memberName">
-      {p && <Logo code={p.code} />}
+      {showAvatar && member ? (
+        <span className="managerAvatar" aria-hidden="true">
+          {avatar ? (
+            <img src={avatar.src} alt="" />
+          ) : (
+            member.name
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => Array.from(part)[0])
+              .join('')
+              .toUpperCase()
+          )}
+          {p && (
+            <span title={p.name}>
+              <Logo code={p.code} />
+            </span>
+          )}
+        </span>
+      ) : (
+        p && <Logo code={p.code} />
+      )}
       {member?.name || 'Sem gestor'}
     </span>
   )
@@ -242,7 +265,7 @@ const actions: Record<string, string> = {
   copy: 'Mês duplicado',
   permission: 'Permissão alterada',
   settings: 'Preferências alteradas',
-  avatar: 'Avatar do administrador alterado',
+  avatar: 'Avatar do perfil alterado',
   commit: 'Importação confirmada',
   validate: 'Prévia de importação',
   undo: 'Importação desfeita',

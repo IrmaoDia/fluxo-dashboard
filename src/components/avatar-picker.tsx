@@ -31,25 +31,23 @@ export function AvatarPicker({
 
 export function AvatarSettings({
   current,
-  photo,
   busy,
   onSave,
 }: {
   current?: string
-  photo: string
   busy: boolean
   onSave: (id: string) => void
 }) {
   const [choice, select] = useState(current)
   const preview = avatars.find((a) => a.id === choice)
-  const src = preview?.src || photo
+  const src = preview?.src
   return (
     <div className="avatarLayout">
       <div className="avatarPreview">
         {src ? <img src={src} alt="Prévia do avatar" /> : <UserRound aria-hidden="true" />}
         <div>
           <small>{choice === current ? 'Perfil atual' : 'Prévia'}</small>
-          <strong aria-live="polite">{preview?.name || (photo ? 'Foto pessoal' : 'Sem foto')}</strong>
+          <strong aria-live="polite">{preview?.name || 'Sem avatar'}</strong>
           <button
             className="btn primary"
             type="button"

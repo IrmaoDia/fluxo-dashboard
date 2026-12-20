@@ -79,13 +79,9 @@
   display: block;
   margin: 4px 0 14px;
 }
-.avatarNote,
 .avatarPreview small {
   color: var(--sub);
   font-size: 13px;
-}
-.avatarNote {
-  margin-bottom: 12px;
 }
 .avatarPicker {
   min-width: 0;
@@ -469,6 +465,103 @@ hr {
 .access:has([name='username']) form {
   gap: 13px;
   margin-top: 18px;
+}
+.access.loginScreen {
+  background: radial-gradient(ellipse at 50% 40%, #f4f2fa, #faf9fc 62%, #fff);
+  padding: 36px 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.loginScreen section {
+  max-width: 400px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.loginScreen .accessBrand {
+  justify-content: center;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  margin-bottom: 28px;
+}
+.loginScreen .accessBrand img {
+  width: 40px;
+}
+.loginScreen h1 {
+  text-align: center;
+}
+.loginScreen form {
+  margin: 0;
+  padding: clamp(20px, 5vw, 28px);
+  background: white;
+  border-radius: 20px;
+  border: 1px solid #e5e3eb;
+  box-shadow:
+    0 2px 4px #20153606,
+    0 12px 36px #2015360a;
+  gap: 16px;
+}
+.loginScreen .btn,
+.loginScreen form label input,
+.loginScreen form label select {
+  border-radius: 10px;
+  height: 46px;
+  font-size: 14px;
+}
+.loginScreen .googleLogin {
+  gap: 10px;
+}
+.loginDivider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.loginDivider::before,
+.loginDivider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.loginLink,
+.loginSwitch {
+  font-size: 13px;
+  text-align: center;
+  color: #625e6c;
+}
+.loginLink {
+  justify-self: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #c8c5cf;
+}
+.forgotLink {
+  justify-self: end;
+  margin-top: -6px;
+}
+.loginSwitch button,
+.loginLink:hover {
+  color: var(--nav-active);
+  font-weight: 550;
+}
+.loginSwitch button:hover {
+  text-decoration: underline;
+}
+.loginScreen [role='status'] {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--nav-active);
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .loginScreen form label input,
+  .loginScreen form label select {
+    font-size: 16px;
+  }
 }
 .memberName {
   display: inline-flex;
@@ -1433,10 +1526,40 @@ tr:hover td {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.bottomGrid .tableCard .memberName svg {
-  display: inline-block;
-  margin-right: 8px;
+.managerAvatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 3px 12px 3px 0;
   vertical-align: middle;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--nav-active);
+  font-size: 13px;
+  font-weight: 650;
+}
+.managerAvatar img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.managerAvatar > span {
+  position: absolute;
+  bottom: -3px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--card), 0 1px 3px #19172a24;
+}
+.managerAvatar svg {
+  width: 13px;
+  height: 13px;
 }
 .bottomGrid .tableCard:not(.responsiveRows) :is(th, td) {
   padding-inline: 7px;

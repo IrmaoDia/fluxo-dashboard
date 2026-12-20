@@ -121,7 +121,7 @@ export async function snapshot(tx: Tx, write = false, managerId?: string): Promi
     ? []
     : await tx<
         State['members']
-      >`select id,name,email,kind,platform_id,coalesce((to_jsonb(m)->>'read_only')::boolean,false) as read_only,
+      >`select id,name,email,kind,platform_id,settings->>'avatar' as avatar,coalesce((to_jsonb(m)->>'read_only')::boolean,false) as read_only,
         last_call,revoked,created_at from fluxo.members m where workspace_id=${workspace} order by created_at desc`
   const portfolios = await tx<State['portfolios']>`
     select id,name,external_id,owner_id from fluxo.portfolios where workspace_id=${workspace}
@@ -134,11 +134,13 @@ export async function snapshot(tx: Tx, write = false, managerId?: string): Promi
     order by name`
   if (managerId) for (const bm of portfolios) if (bm.owner_id !== managerId) bm.owner_id = null
   const { admin_avatar, ...defaults } = w.settings
+  const { avatar, ...preferences } = profile?.settings ?? {}
   return {
     ...catalog,
     manager: profile
       ? {
           id: profile.id,
+          avatar,
           name: profile.name,
           read_only: profile.read_only,
           email: profile.email,
@@ -152,7 +154,7 @@ export async function snapshot(tx: Tx, write = false, managerId?: string): Promi
     batches,
     version: String(w.version),
     adminAvatar: managerId ? undefined : admin_avatar,
-    settings: profile?.settings ?? defaults,
+    settings: { ...defaults, ...preferences },
     integration: {
       url: resource(),
       configured: configured() && (!managerId || supabaseOAuth()),
@@ -180,7 +182,7 @@ export async function write<T>(identity: Actor, action: string, fn: (c: Context)
       'Acesso revogado.',
     )
     ensure(
-      !s.manager?.read_only || action === 'revoke' || action === 'settings',
+      !s.manager?.read_only || action === 'revoke' || action === 'settings' || action === 'avatar',
       'Seu acesso permite apenas consultar os dados.',
     )
     const result = await fn({ tx, s, actor })

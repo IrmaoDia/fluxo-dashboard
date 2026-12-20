@@ -16,8 +16,12 @@ export default async function Page({
 }) {
   const path = '/' + ((await params).pagina || []).join('/')
   const recover = path === '/recuperar-senha'
-  if (process.env.FLUXO_MODE === 'mcp' || (!recover && !pages.some((p) => p.path === path))) notFound()
+  const login = path === '/login'
+  if (process.env.FLUXO_MODE === 'mcp' || (!login && !recover && !pages.some((p) => p.path === path)))
+    notFound()
   const access = await panelAccess(await headers())
+  if (login && access === 'local') return <AccessScreen access="login" allowSignup />
+  if (login && (access === 'admin' || typeof access === 'object')) redirect('/')
   if (recover && access === 'local') redirect('/')
   if (access === 'login' || access === 'admin' || access === 'denied' || typeof access === 'object') {
     const { code, error_code } = await searchParams

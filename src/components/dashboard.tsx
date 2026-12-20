@@ -282,7 +282,7 @@ export function Dashboard() {
                 a.name
               ) : a.member ? (
                 <Link href={'/gestores?id=' + a.member.id} title={a.name}>
-                  <ManagerName member={a.member} />
+                  <ManagerName member={a.member} showAvatar />
                 </Link>
               ) : (
                 <ManagerName />

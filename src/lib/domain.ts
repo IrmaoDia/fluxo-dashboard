@@ -123,6 +123,7 @@ export type Catalog = {
       : {}))[]
 }
 export type Member = {
+  avatar?: string | null
   read_only?: boolean
   last_call?: string | null
   revoked?: boolean

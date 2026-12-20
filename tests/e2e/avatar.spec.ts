@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import avatars from '../../public/avatars/avatars.json'
 
-test('administrador escolhe, salva, troca e remove o avatar', async ({ page, request }) => {
+test('administrador escolhe e troca o avatar sem upload de fotos', async ({ page, request }) => {
   const post = (id: string | null) =>
     request.post('/api/admin', {
       headers: { origin: 'http://127.0.0.1:3101' },
@@ -45,6 +45,7 @@ test('administrador escolhe, salva, troca e remove o avatar', async ({ page, req
     await expect(button).toHaveAttribute('aria-pressed', 'true')
     expect((await (await request.get('/api/admin')).json()).adminAvatar).toBe(avatar.id)
   }
-  await page.getByRole('button', { name: 'Remover foto' }).click()
-  await expect(page.locator('.user img')).toHaveCount(0)
+  await expect(page.locator('input[type=file]')).toHaveCount(0)
+  await expect(page.getByText('Remover foto')).toHaveCount(0)
+  expect((await post(null)).ok()).toBeTruthy()
 })

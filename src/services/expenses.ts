@@ -260,7 +260,7 @@ export async function mutate(c: Context, input: unknown) {
     }
     case 'settings':
       if (s.manager) {
-        await tx`update fluxo.members set settings=${json(tx, a.data)} where workspace_id=${workspace} and id=${s.manager.id}`
+        await tx`update fluxo.members set settings=coalesce(settings, '{}'::jsonb) || ${json(tx, a.data)}::jsonb where workspace_id=${workspace} and id=${s.manager.id}`
         break
       }
       await tx`update fluxo.workspaces set settings=settings || ${json(tx, a.data)}::jsonb where id=${workspace}`
