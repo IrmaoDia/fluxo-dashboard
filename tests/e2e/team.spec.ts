@@ -95,6 +95,23 @@ test('vincula gestor, filtra gastos e edita a BM sem afetar o responsável', asy
   const rank = p.locator('.bottomGrid .tableCard')
   await rank.getByPlaceholder('Pesquisar').fill(name)
   await expect(rank.locator('tbody')).toContainText('0,00')
+  await expect(rank.locator('thead th')).toHaveText([
+    'Gestor',
+    'Plataforma',
+    'Vendas',
+    'Aquecimento',
+    'Outros',
+    'Total',
+    'Part.',
+    'Ações',
+  ])
+  for (const width of [390, 1280, 1474]) {
+    await p.setViewportSize({ width, height: 850 })
+    await expect(rank.locator('thead')).toBeVisible()
+    await expect(rank.locator('tbody tr').first()).toHaveCSS('display', 'table-row')
+    await expect(rank.locator('.memberName').first()).toHaveCSS('white-space', 'nowrap')
+    expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width)
+  }
   await rank.getByTitle('Vincular contas').click()
   const dialog = p.getByRole('dialog')
   const check = dialog.locator('.linkList label').filter({ hasText: id }).getByRole('checkbox')

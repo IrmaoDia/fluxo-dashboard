@@ -45,7 +45,7 @@ import {
   report,
 } from '@/lib/finance'
 import { brand } from '@/config/brand'
-import { Choice, Table, usePanel, Category, accountName, platformName } from './shared'
+import { Choice, Table, usePanel, Category, accountName, platformName, type Col } from './shared'
 import { ManagerName } from './team'
 export function Dashboard() {
   const { s, f, fmt, open, filter, date } = usePanel()
@@ -96,6 +96,15 @@ export function Dashboard() {
     })
     .filter((a) => a.items.length || a.member)
     .sort((a, b) => Number(!a.member) - Number(!b.member) || b.total - a.total)
+  type Investment = (typeof investments)[number]
+  const accountMetrics: Col<Investment>[] = [
+    [
+      'Média/dia',
+      (a) => (trend ? Math.round(a.total / trend.elapsed) / 100 : '—'),
+      (a) => (trend ? fmt(Math.round(a.total / trend.elapsed)) : '—'),
+    ],
+    ['Contas com gasto', (a) => new Set(a.items.map((x) => x.account_id)).size],
+  ]
   const names = ['Indicadores', 'Gráficos', 'Plataformas e ranking', 'Últimos lançamentos']
   const storage = 'fluxo:layout:' + (s.manager?.id || 'admin')
   const [layout, setLayout] = useState(() => {
@@ -253,26 +262,24 @@ export function Dashboard() {
       </section>
       <Table
         title={s.manager ? 'Investimento por conta' : 'Investimento por gestor'}
+        responsiveRows={!!s.manager}
+        customizeColumns={!!s.manager}
         rows={investments}
         empty={s.manager ? 'Nenhum investimento por conta neste período.' : 'Nenhum gestor cadastrado.'}
         cols={[
           [
             s.manager ? 'Conta' : 'Gestor',
             (a) => a.name,
-            (a) => (
-              <span className="row">
-                {a.member && <b className="rank">{investments.indexOf(a) + 1}</b>}
-                {a.account ? (
-                  a.name
-                ) : a.member ? (
-                  <Link className="textBtn" href={'/gestores?id=' + a.member.id}>
-                    <ManagerName member={a.member} />
-                  </Link>
-                ) : (
-                  <ManagerName />
-                )}
-              </span>
-            ),
+            (a) =>
+              a.account ? (
+                a.name
+              ) : a.member ? (
+                <Link href={'/gestores?id=' + a.member.id} title={a.name}>
+                  <ManagerName member={a.member} />
+                </Link>
+              ) : (
+                <ManagerName />
+              ),
           ],
           [
             'Plataforma',
@@ -282,27 +289,25 @@ export function Dashboard() {
             (k, i) =>
               [
                 ['Vendas', 'Aquecimento', 'Outros', 'Total'][i],
-                (a: (typeof investments)[number]) => a[k] / 100,
-                (a: (typeof investments)[number]) => fmt(a[k]),
+                (a: Investment) => a[k] / 100,
+                (a: Investment) => fmt(a[k]),
                 'num',
-              ] as import('./shared').Col<(typeof investments)[number]>,
+              ] as Col<Investment>,
           ),
           [
             'Part.',
             (a) => (total ? a.total / total : 0),
-            (a) => (
-              <div>
-                {percent(a.total, total)}
-                <progress className="share" value={a.total} max={total || 1} />
-              </div>
-            ),
+            (a) =>
+              s.manager ? (
+                <div>
+                  {percent(a.total, total)}
+                  <progress className="share" value={a.total} max={total || 1} />
+                </div>
+              ) : (
+                percent(a.total, total)
+              ),
           ],
-          [
-            'Média/dia',
-            (a) => (trend ? Math.round(a.total / trend.elapsed) / 100 : '—'),
-            (a) => (trend ? fmt(Math.round(a.total / trend.elapsed)) : '—'),
-          ],
-          ['Contas com gasto', (a) => new Set(a.items.map((x) => x.account_id)).size],
+          ...(s.manager ? accountMetrics : []),
           [
             'Ações',
             () => '',

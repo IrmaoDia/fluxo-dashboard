@@ -1301,11 +1301,25 @@ tr:hover td {
   padding-inline: 10px;
 }
 .bottomGrid .tableCard .memberName {
+  display: inline-block;
   max-width: 170px;
-  white-space: normal;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .bottomGrid .tableCard .memberName svg {
-  flex-shrink: 0;
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.bottomGrid .tableCard:not(.responsiveRows) :is(th, td) {
+  padding-inline: 7px;
+}
+.bottomGrid .tableCard:not(.responsiveRows) :is(th, td):first-child {
+  padding-left: 14px;
+}
+.bottomGrid .tableCard:not(.responsiveRows) th button {
+  gap: 4px;
 }
 .stickyCell {
   position: sticky;

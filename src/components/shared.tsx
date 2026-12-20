@@ -175,6 +175,7 @@ export function Table<T>({
   search = true,
   exp = true,
   responsiveRows = true,
+  customizeColumns = true,
 }: {
   rows: T[]
   cols: Col<T>[]
@@ -185,6 +186,7 @@ export function Table<T>({
   search?: boolean
   exp?: boolean
   responsiveRows?: boolean
+  customizeColumns?: boolean
 }) {
   const { s } = usePanel()
   const columnKey =
@@ -198,9 +200,9 @@ export function Table<T>({
     }
   })
   useEffect(() => {
-    localStorage.setItem(columnKey, JSON.stringify(hidden))
-  }, [hidden, columnKey])
-  const cols = original.filter((c) => !hidden.includes(c[0]))
+    if (customizeColumns) localStorage.setItem(columnKey, JSON.stringify(hidden))
+  }, [hidden, columnKey, customizeColumns])
+  const cols = customizeColumns ? original.filter((c) => !hidden.includes(c[0])) : original
   const [query, setQuery] = useState(''),
     [sorting, setSorting] = useState<SortingState>([])
   const columns = cols.map(([header, accessorFn, render], i) => ({
@@ -256,7 +258,7 @@ export function Table<T>({
             </label>
           )}
           {tools}
-          {original.length > 4 && (
+          {customizeColumns && original.length > 4 && (
             <details className="more">
               <summary className="btn">Colunas</summary>
               <div className="card stack">
