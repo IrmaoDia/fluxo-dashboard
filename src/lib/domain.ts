@@ -11,7 +11,12 @@ export const statuses = [
   'Aguardando substituição',
 ] as const
 export const modes = ['Contém', 'Começa com', 'Termina com', 'Exata'] as const
-export const origins = { manual: 'Manual', claude_mcp: 'Claude', arquivo: 'Arquivo' }
+export const origins = {
+  manual: 'Manual',
+  claude_mcp: 'Claude',
+  arquivo: 'Arquivo',
+  ads: 'Plataforma de anúncios',
+}
 export const text = z.string().trim().min(1).max(160)
 export const uuid = z.uuid()
 export const currency = z.enum(currencies)
@@ -99,14 +104,14 @@ export const recordSchema = z.object({
   tags: z.array(text).max(30).default([]),
 })
 export const batchSchema = z.object({
-  source: z.enum(['claude_mcp', 'arquivo']),
+  source: z.enum(['claude_mcp', 'arquivo', 'ads']),
   external_source: text,
   granularity: gran,
   period_start: day,
   period_end: day,
   currency,
   timezone: zone,
-  records: z.array(z.unknown()).min(1).max(500),
+  records: z.array(z.unknown()).min(1).max(2000),
 })
 export type Batch = z.infer<typeof batchSchema>
 export type Entity = keyof typeof entities
@@ -118,6 +123,10 @@ export type Catalog = {
       : {}))[]
 }
 export type Member = {
+  read_only?: boolean
+  last_call?: string | null
+  revoked?: boolean
+  created_at?: string
   id: string
   name: string
   email: string
@@ -187,6 +196,8 @@ export function message(e: unknown) {
       .map((i) => i.path.join('.') + ' ' + i.message)
       .join(' • ')
   const code = (e as { code?: string })?.code
+  if (code === '42P01' || code === '42703')
+    return 'Recurso indisponível. Verifique se as migrações do banco de dados foram aplicadas.'
   if (code === '23505') return 'Já existe um registro com essa identificação.'
   if (code === '23503') return 'Confira os vínculos do registro.'
   if (code === 'ECONNREFUSED') return 'Banco indisponível. Verifique a conexão.'

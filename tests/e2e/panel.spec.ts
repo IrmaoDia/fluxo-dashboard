@@ -14,7 +14,7 @@ test('navegação, cadastros, inclusão, edição, filtros e gráficos', async (
   await p.goto('/')
   await expect(p.locator('.stats')).toBeVisible()
   await expect(p.getByRole('link', { name: 'Produtos' })).toHaveCount(0)
-  await go('Tags')
+  await go('Classificações')
   await button('Tags').click()
   await button('Nova tag').click()
   await p.locator('input[name=name]').fill(name)
@@ -73,8 +73,8 @@ test('rotas e layout responsivo', async ({ page: p }) => {
     expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width)
   }
   await p.getByRole('button', { name: 'Menu', exact: true }).click()
-  await p.getByRole('link', { name: 'Relatórios', exact: true }).click()
-  await expect(p.locator('h1')).toHaveText('Relatórios')
+  await p.getByRole('link', { name: 'Relatórios e IA', exact: true }).click()
+  await expect(p.locator('h1')).toHaveText('Relatórios e IA')
   await expect(p.locator('.reports .chart')).toBeVisible()
   await expect(
     p.locator('.reports table, .reports .segments, .reports option[value=Tabela]'),

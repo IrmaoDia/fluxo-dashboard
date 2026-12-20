@@ -1,4 +1,175 @@
 @import 'tailwindcss';
+.layoutMenu > summary {
+  cursor: pointer;
+  width: fit-content;
+  margin-left: auto;
+  font-size: 13px;
+}
+.layoutMenu[open] .block {
+  margin-top: 10px;
+}
+.layoutMenu {
+  margin-top: -8px;
+}
+.schedule summary {
+  cursor: pointer;
+}
+@media print {
+  .reports:not(:has(.printing)) > .block,
+  .reports:has(.printing) > :not(.schedule),
+  .schedule:has(.printing) > :not(.printing),
+  .printing button {
+    display: none !important;
+  }
+}
+.notices summary b {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: white;
+  font-size: 10px;
+  padding: 1px 5px;
+}
+.notices.more[open] > div {
+  width: min(340px, 90vw);
+}
+@media (max-width: 720px) {
+  .notices.more[open] > div {
+    position: fixed;
+    top: 63px;
+    right: 5vw;
+  }
+  .shell header .btn[title='Atualizar dados'] {
+    display: none;
+  }
+}
+.avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.more {
+  position: relative;
+}
+.more > summary {
+  list-style: none;
+  cursor: pointer;
+}
+.more[open] > :last-child {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 9;
+  min-width: 160px;
+  max-height: 45vh;
+  overflow: auto;
+  padding: 12px;
+  background: var(--card);
+  box-shadow: 0 8px 30px #16123120;
+}
+.tableCard.card:has(.more[open]) {
+  overflow: visible;
+  z-index: 10;
+  position: relative;
+}
+@media screen {
+  .tableCard .scroll {
+    max-height: 65vh;
+  }
+  .tableCard .scroll th {
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 2;
+  }
+  :root.dark {
+    color-scheme: dark;
+    --bg: #13121b;
+    --text: #f7f4ff;
+    --sub: #b9b5ca;
+    --card: #201e2b;
+    --line: #393648;
+    --primary: #ba8bff;
+    --soft: #382559;
+    --hover: #7830bc;
+  }
+  .dark
+    :is(
+      .shell aside,
+      header,
+      .drawer,
+      .card,
+      .search,
+      .btn:not(.primary, .review, .danger),
+      input,
+      select,
+      textarea,
+      td,
+      .memberPicker > div,
+      .quick,
+      .selectWrap,
+      .tools,
+      .workspace,
+      .legend,
+      .segments button.on,
+      .recharts-default-tooltip
+    ) {
+    background-color: var(--card) !important;
+    color: var(--text);
+  }
+  .dark .shell .stat0,
+  .dark .btn.primary {
+    background: linear-gradient(120deg, #441480, #8321ce) !important;
+    color: white;
+  }
+  .dark :is(th, .segments, .track, td:hover, .pill, .value small, kbd) {
+    background: var(--bg);
+    color: var(--sub);
+  }
+  .dark .recharts-cartesian-axis text {
+    fill: var(--sub);
+  }
+  .dark .recharts-cartesian-grid line {
+    stroke: var(--line);
+  }
+}
+.row.insights {
+  padding: 14px 20px;
+  gap: 12px 32px;
+  flex-wrap: wrap;
+}
+.insights strong,
+.insights small {
+  display: block;
+}
+.insights strong {
+  font-size: 18px;
+}
+.insights small {
+  color: var(--sub);
+}
+.insights .review {
+  margin-left: auto;
+  color: #995000;
+  background: #fff2d8;
+}
+.rank {
+  background: var(--soft);
+  color: var(--primary);
+  border-radius: 50%;
+  width: 24px;
+  line-height: 24px;
+  text-align: center;
+}
+.share {
+  display: block;
+  height: 5px;
+  width: 54px;
+  accent-color: var(--primary);
+}
 @media (max-height: 830px) {
   .shell aside nav h3 {
     margin-top: 18px;

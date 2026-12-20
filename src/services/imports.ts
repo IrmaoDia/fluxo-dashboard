@@ -191,7 +191,10 @@ async function plan(c: Context, b: Batch, batch?: string, overwrite = false) {
 export async function validate(c: Context, input: unknown, overwrite = false) {
   const start = Date.now()
   const b = batchSchema.parse(input)
-  ensure(b.source === (c.actor.startsWith('oauth:') ? 'claude_mcp' : 'arquivo'), 'Origem inválida.')
+  ensure(
+    b.source === (c.actor === 'ads' ? 'ads' : c.actor.startsWith('oauth:') ? 'claude_mcp' : 'arquivo'),
+    'Origem inválida.',
+  )
   const result = await plan(c, b, undefined, overwrite)
   const { tx, s } = c
   const [v] =

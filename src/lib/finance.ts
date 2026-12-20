@@ -133,3 +133,29 @@ export function report(s: Catalog, rows: Expense[], g: string) {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, items]) => ({ name, amount_minor: sum(items), count: items.length }))
 }
+export function pace(
+  period: Range,
+  rows: Pick<Expense, 'date' | 'granularity' | 'amount_minor'>[],
+  day: string,
+) {
+  const end = period.to < day ? period.to : day
+  const elapsed = 1 + (Date.parse(end) - Date.parse(period.from)) / 86400000
+  const last = shift(month(day, 1), -1)
+  if (
+    !rows.length ||
+    elapsed < 1 ||
+    period.from === '1900-01-01' ||
+    rows.some(
+      (r) =>
+        r.date > day ||
+        (r.granularity === 'monthly_snapshot' && month(r.date) === month(day) && day < last),
+    )
+  )
+    return null
+  const daily = rows.reduce((n, r) => n + r.amount_minor, 0) / elapsed
+  const projected =
+    period.from === month(day) && period.to === last && day < last && elapsed >= 2
+      ? Math.round(daily * Number(last.slice(-2)))
+      : null
+  return { elapsed, daily: Math.round(daily), projected }
+}

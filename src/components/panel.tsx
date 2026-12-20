@@ -6,6 +6,7 @@ import { Toaster, toast } from 'sonner'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   PanelLeft,
+  Bell,
   Search,
   Plus,
   RefreshCw,
@@ -17,16 +18,22 @@ import {
   Clock3,
   Building2,
 } from 'lucide-react'
+import { alerts } from '@/lib/alerts'
 import { pages } from '@/config/pages'
 import { brand } from '@/config/brand'
 import { State, origins } from '@/lib/domain'
 import { Filter, today, range, periods, money, active } from '@/lib/finance'
 import { api, Context, Modal, Choice, usePanel } from './shared'
+import { TeamSettings, Activities } from './team'
+import { Ledger } from './ledger'
 import { Dashboard } from './dashboard'
 import { Records, Reports, Catalogs, Syncs, Integrations, Settings } from './pages'
 import { Forms } from './forms'
 import { SignOut } from './access'
 const subtitles: Record<string, string> = {
+  '/financeiro': 'Compare receitas, investimento em mídia e despesas adicionais.',
+  '/gestores': 'Selecione o nome do gestor para consultar contas, acessos e atividade.',
+  '/atividades': 'Histórico de ações da equipe e do Claude.',
   '/lancamentos': 'Consulte, classifique e organize os investimentos.',
   '/relatorios': 'Analise e compare seus investimentos em anúncios.',
   '/contas': 'Gerencie as contas usadas nas suas campanhas.',
@@ -45,6 +52,16 @@ export default function Panel({
   managerName?: string
   managerId?: string
 }) {
+  const [dark, theme] = useState(false)
+  const profileKey = 'fluxo:profile:' + (managerId || 'admin')
+  const [avatar, photo] = useState('')
+  useEffect(() => {
+    const night = localStorage.getItem(profileKey + ':dark') === '1'
+    theme(night)
+    document.documentElement.classList.toggle('dark', night)
+    photo(localStorage.getItem(profileKey) || '')
+    return () => document.documentElement.classList.remove('dark')
+  }, [profileKey])
   const path = usePathname(),
     page = pages.find((p) => p.path === path) || pages[0]
   const [s, setState] = useState<State>(),
@@ -57,6 +74,8 @@ export default function Panel({
     [busy, setBusy] = useState(false)
   const lock = useRef(false),
     version = useRef(''),
+    isLoading = useRef(false),
+    polling = useRef(false),
     seq = useRef(0)
   const open = (m: Modal) => modal((v) => [...v, m]),
     close = () => modal((v) => v.slice(0, -1))
@@ -73,6 +92,9 @@ export default function Panel({
     sessionStorage.setItem(filterKey(s), JSON.stringify(v))
   }
   async function load(poll = false, reset = false) {
+    if (poll && (polling.current || isLoading.current)) return
+    if (!poll) isLoading.current = true
+    if (poll) polling.current = true
     const id = ++seq.current
     if (!poll) spin(true)
     try {
@@ -107,15 +129,19 @@ export default function Panel({
     } catch (e) {
       fail((e as Error).message)
     } finally {
-      if (!poll) spin(false)
+      if (poll) polling.current = false
+      if (!poll && id === seq.current) {
+        isLoading.current = false
+        spin(false)
+      }
     }
   }
   useEffect(() => {
     collapse(localStorage.getItem('fluxo:small') === '1')
     load()
     const tick = setInterval(() => {
-      if (!document.hidden && !lock.current) load(true)
-    }, 10000)
+      if (!document.hidden && !lock.current && !isLoading.current) load(true)
+    }, 30000)
     function refresh() {
       if (!lock.current) load(true)
     }
@@ -180,7 +206,10 @@ export default function Panel({
   const status = last
     ? 'Última importação via ' + origins[last.source] + ' em ' + time(last.created_at)
     : 'Nenhuma importação realizada.'
-  const financial = ['/', '/lancamentos', '/relatorios'].includes(path)
+  const pendingId = s?.categories.find((c) => c.role === 'pending')?.id
+  const unclassified = s?.expenses.filter((x) => active(x) && x.category_id === pendingId).length
+  const notices = s && f ? alerts(s, f.currency) : []
+  const financial = ['/', '/lancamentos', '/relatorios', '/gestores'].includes(path)
   return (
     <div
       className={`shell ${small ? 'collapsed' : ''} ${mobile ? 'mobileOpen' : ''} ${s?.settings.compact ? 'compact' : ''}`}
@@ -207,26 +236,37 @@ export default function Panel({
           </div>
         </div>
         <nav>
-          {pages.map(({ path: href, name, icon: Icon, group }) => (
-            <Fragment key={href}>
-              {group && <h3>{group}</h3>}
-              <Link
-                aria-label={name}
-                href={href}
-                title={name}
-                className={path === href ? 'active' : ''}
-                onClick={() => show(false)}
-              >
-                <Icon />
-                <span>{name}</span>
-              </Link>
-            </Fragment>
-          ))}
+          {pages
+            .filter((p) => p.path !== '/sincronizacoes' && (!p.admin || !managerId))
+            .map(({ path: href, name, icon: Icon, group }) => (
+              <Fragment key={href}>
+                {group && <h3>{group}</h3>}
+                <Link
+                  aria-label={name}
+                  href={href}
+                  title={name}
+                  className={path === href ? 'active' : ''}
+                  onClick={() => show(false)}
+                >
+                  <Icon />
+                  <span>
+                    {name}
+                    {href === '/lancamentos' && !!unclassified && (
+                      <b
+                        className="rank"
+                        style={{ padding: '2px 7px', marginLeft: 8 }}
+                        title="Pendências de classificação"
+                      >
+                        {unclassified}
+                      </b>
+                    )}
+                  </span>
+                </Link>
+              </Fragment>
+            ))}
         </nav>
         <div className="user">
-          <span>
-            <UserRound />
-          </span>
+          <span>{avatar ? <img className="avatar" src={avatar} alt="" /> : <UserRound />}</span>
           <div>
             <b title={managerName}>{managerName || 'Administrador'}</b>
             {managerName && <small>Gestor · {s?.platforms[0]?.name}</small>}
@@ -250,6 +290,26 @@ export default function Panel({
             <kbd>Ctrl K</kbd>
           </button>
           <div className="row">
+            <details className="more notices">
+              <summary className="btn square" aria-label={'Notificações · ' + notices.length}>
+                <Bell />
+                {!!notices.length && <b>{notices.length}</b>}
+              </summary>
+              <div className="card stack">
+                <h2>Notificações</h2>
+                {!notices.length && <p>Nenhuma pendência.</p>}
+                {notices.map(({ text, href }, i) => (
+                  <Link
+                    key={i}
+                    className="result"
+                    href={href}
+                    onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
+                  >
+                    {text}
+                  </Link>
+                ))}
+              </div>
+            </details>
             <button
               className="btn square"
               title="Atualizar dados"
@@ -339,15 +399,83 @@ export default function Panel({
                   </button>
                 </div>
               )}
+              {s.manager?.read_only && (
+                <p className="notice">
+                  Seu perfil tem acesso de leitura. Para editar, fale com o administrador.
+                </p>
+              )}
               {financial && <Filters clear={() => change(defaults(s))} />}
               {path === '/' ? (
                 <Dashboard />
               ) : path === '/lancamentos' ? (
                 <Records />
-              ) : path === '/relatorios' ? (
+              ) : path === '/relatorios' && !managerId ? (
                 <Reports />
+              ) : path === '/financeiro' && !managerId ? (
+                <Ledger />
+              ) : path === '/gestores' && !managerId ? (
+                <TeamSettings directory />
+              ) : path === '/atividades' && !managerId ? (
+                <Activities />
               ) : path === '/configuracoes' ? (
-                <Settings />
+                <>
+                  <Settings />
+                  <section className="card block">
+                    <h2>Perfil neste navegador</h2>
+                    <div className="row">
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={dark}
+                          onChange={(e) => {
+                            const v = e.target.checked
+                            theme(v)
+                            document.documentElement.classList.toggle('dark', v)
+                            localStorage.setItem(profileKey + ':dark', v ? '1' : '0')
+                          }}
+                        />
+                        Modo escuro
+                      </label>
+                      <label>
+                        Foto do perfil{' '}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            if (!file) return
+                            if (
+                              file.size > 250000 ||
+                              !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+                            )
+                              return void toast.error('Use PNG, JPG ou WebP de até 250 KB.')
+                            const reader = new FileReader()
+                            reader.onload = () => {
+                              try {
+                                localStorage.setItem(profileKey, String(reader.result))
+                                photo(String(reader.result))
+                              } catch {
+                                toast.error('Espaço insuficiente.')
+                              }
+                            }
+                            reader.readAsDataURL(file)
+                          }}
+                        />
+                      </label>
+                      {avatar && (
+                        <button
+                          className="btn"
+                          onClick={() => {
+                            localStorage.removeItem(profileKey)
+                            photo('')
+                          }}
+                        >
+                          Remover foto
+                        </button>
+                      )}
+                    </div>
+                  </section>
+                </>
               ) : path === '/integracoes' ? (
                 <Integrations />
               ) : path === '/sincronizacoes' ? (

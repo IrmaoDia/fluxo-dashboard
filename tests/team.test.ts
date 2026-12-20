@@ -1,3 +1,6 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { serverFor, scopes } from '@/lib/mcp/tools'
 import { it, expect } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { db, write, read } from '@/services/db'
@@ -51,6 +54,57 @@ it('o cadastro alimenta o ranking, separa gastos e impede perfis forjados', asyn
   await link(aId, [accountIds[0]])
   await expect(link(bId, accountIds)).rejects.toThrow()
   await link(bId, [accountIds[1]])
+  for (const action of [
+    'ledger',
+    'ledgerAdd',
+    'ledgerArchive',
+    'productMap',
+    'productLink',
+    'jobs',
+    'schedule',
+    'runJobs',
+    'analyze',
+    'providers',
+    'previewAds',
+    'commitAds',
+  ])
+    await expect(admin({ action }, aId)).rejects.toThrow(/restrito/)
+  await expect(admin({ action: 'activities' }, aId)).rejects.toThrow()
+  await expect(admin({ action: 'permission', id: aId, readOnly: true }, aId)).rejects.toThrow()
+  await admin({ action: 'permission', id: aId, readOnly: true })
+  await admin({ action: 'revoke', value: false }, aId)
+  for (const oauth of [false, true])
+    await expect(write({ managerId: aId, oauth }, 'expense', async () => true)).rejects.toThrow(
+      /consultar/,
+    )
+  await admin({ action: 'revoke', value: true }, aId)
+  await admin({ action: 'permission', id: aId, readOnly: false })
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+  const mcp = serverFor({ managerId: aId, actor: 'gestor:' + aId, permissions: scopes })
+  const client = new Client({ name: 'gestor', version: '1.0' })
+  await mcp.connect(serverTransport)
+  await client.connect(clientTransport)
+  const tools = (await client.listTools()).tools.map((t) => t.name)
+  expect(tools).toContain('consultar_gastos')
+  const scoped = await client.callTool({
+    name: 'consultar_gastos',
+    arguments: { from: '2026-12-01', to: '2026-12-31', currency: 'BRL' },
+  })
+  expect(scoped.structuredContent).toMatchObject({ count: 1, records: [{ amount_minor: 100 }] })
+  for (const name of ['consultar_relatorio', 'comparar_periodos']) {
+    expect(tools).not.toContain(name)
+    const output = await client.callTool({
+      name,
+      arguments: { from: '2026-12-01', to: '2026-12-31', currency: 'BRL' },
+    })
+    expect(output.isError).toBe(true)
+  }
+  await client.close()
+  await admin({ action: 'productLink', id: accountIds[0], name: 'Produto de teste' })
+  expect(await admin({ action: 'productMap' })).toContainEqual({
+    id: accountIds[0],
+    name: 'Produto de teste',
+  })
   const first = await read(aId)
   expect(first.expenses.map((x) => x.amount_minor)).toEqual([100, 100])
   expect(JSON.stringify(first)).not.toContain(ids[1])

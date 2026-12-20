@@ -167,14 +167,14 @@ export function Pill({ color, children }: { color?: string; children: ReactNode 
 export type Col<T> = [string, (r: T) => string | number, ((r: T) => ReactNode)?, string?]
 export function Table<T>({
   rows,
-  cols,
+  cols: original,
   title,
   tools,
   empty = 'Nenhum registro encontrado',
   limit,
   search = true,
   exp = true,
-  responsiveRows = false,
+  responsiveRows = true,
 }: {
   rows: T[]
   cols: Col<T>[]
@@ -187,6 +187,20 @@ export function Table<T>({
   responsiveRows?: boolean
 }) {
   const { s } = usePanel()
+  const columnKey =
+    'fluxo:cols:' + (s.manager?.id || 'admin') + ':' + original.map((c) => c[0]).join('|')
+  const [hidden, hide] = useState<string[]>(() => {
+    try {
+      const value = JSON.parse(localStorage.getItem(columnKey) || '[]')
+      return Array.isArray(value) ? value : []
+    } catch {
+      return []
+    }
+  })
+  useEffect(() => {
+    localStorage.setItem(columnKey, JSON.stringify(hidden))
+  }, [hidden, columnKey])
+  const cols = original.filter((c) => !hidden.includes(c[0]))
   const [query, setQuery] = useState(''),
     [sorting, setSorting] = useState<SortingState>([])
   const columns = cols.map(([header, accessorFn, render], i) => ({
@@ -242,6 +256,29 @@ export function Table<T>({
             </label>
           )}
           {tools}
+          {original.length > 4 && (
+            <details className="more">
+              <summary className="btn">Colunas</summary>
+              <div className="card stack">
+                {original
+                  .slice(1)
+                  .filter((c) => c[0] && c[0] !== 'Ações')
+                  .map(([name]) => (
+                    <label key={name} className="check">
+                      <input
+                        type="checkbox"
+                        checked={!hidden.includes(name)}
+                        onChange={(e) => {
+                          setSorting([])
+                          hide(e.target.checked ? hidden.filter((v) => v !== name) : [...hidden, name])
+                        }}
+                      />
+                      {name}
+                    </label>
+                  ))}
+              </div>
+            </details>
+          )}
           {responsiveRows && (
             <label className="btn selectWrap rowSort">
               Ordenar

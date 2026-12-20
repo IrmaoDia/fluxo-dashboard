@@ -447,7 +447,7 @@ function SearchForm() {
         onChange={(e) => set(e.target.value)}
       />
       {pages
-        .filter((p) => matches(p.name))
+        .filter((p) => (!p.admin || !s.manager) && matches(p.name))
         .map((p) => (
           <Link className="result" href={p.path} key={p.path} onClick={close}>
             {p.name}

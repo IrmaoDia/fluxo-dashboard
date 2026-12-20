@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import {
   Wallet,
   ShoppingBag,
@@ -31,6 +31,8 @@ import {
 import { Expense, find, origins } from '@/lib/domain'
 import {
   active,
+  pace,
+  today,
   sum,
   filterRows,
   percent,
@@ -51,6 +53,8 @@ export function Dashboard() {
     prev = filterRows(s, s.expenses.filter(active), { ...f, ...previous(f) })
   const total = sum(rows)
   const role = (x: Expense) => find(s.categories, x.category_id)?.role
+  const pending = rows.filter((x) => role(x) === 'pending')
+  const trend = pace(f, rows, today(s.settings.timezone))
   const match = (x: Expense, i: number) =>
     !i ||
     (i === 1
@@ -92,7 +96,29 @@ export function Dashboard() {
     })
     .filter((a) => a.items.length || a.member)
     .sort((a, b) => Number(!a.member) - Number(!b.member) || b.total - a.total)
-  return (
+  const names = ['Indicadores', 'Gráficos', 'Plataformas e ranking', 'Últimos lançamentos']
+  const storage = 'fluxo:layout:' + (s.manager?.id || 'admin')
+  const [layout, setLayout] = useState(() => {
+    const defaults = names.map((name) => ({ name, visible: true }))
+    try {
+      const saved = JSON.parse(localStorage.getItem(storage) || 'null')
+      if (
+        Array.isArray(saved) &&
+        saved.length === names.length &&
+        names.every((n) => saved.some((x) => x.name === n && typeof x.visible === 'boolean'))
+      )
+        return saved as typeof defaults
+    } catch {}
+    return defaults
+  })
+  function update(i: number, move: number) {
+    const next = [...layout]
+    if (move) next.splice(i + move, 0, ...next.splice(i, 1))
+    else next[i] = { ...next[i], visible: !next[i].visible }
+    setLayout(next)
+    localStorage.setItem(storage, JSON.stringify(next))
+  }
+  const sections = [
     <>
       <div className="stats">
         {['Investimento total', 'Campanhas de vendas', 'Aquecimento', 'Outros gastos'].map(
@@ -163,112 +189,203 @@ export function Dashboard() {
           },
         )}
       </div>
-      <div className="chartGrid">
-        <Evolution rows={rows} prev={prev} />
-        <Distribution rows={rows} />
-      </div>
-      <div className="bottomGrid">
-        <section className="card platforms">
-          <h2>Investimento por plataforma</h2>
-          {s.platforms
-            .filter(
-              (p) =>
-                (!p.archived_at ||
-                  rows.some((x) => byAccount.get(x.account_id)?.platform_id === p.id)) &&
-                (!f.platform?.length || f.platform.includes(p.id)),
-            )
-            .map((p) => {
-              const n = sum(rows.filter((x) => byAccount.get(x.account_id)?.platform_id === p.id))
-              return (
-                <button key={p.id} onClick={() => filter({ ...f, platform: [p.id] })}>
-                  <div>
-                    <Logo code={p.code} />
-                    {p.name}
-                    <b>{fmt(n)}</b>
-                    <small>{percent(n, total)}</small>
-                  </div>
-                  <div className="track">
-                    <i
-                      style={{
-                        background: brand.platforms[p.code] || brand.accent,
-                        width: percentCSS(n, total),
-                      }}
-                    />
-                  </div>
-                </button>
-              )
-            })}
-        </section>
-        <Table
-          title={s.manager ? 'Investimento por conta' : 'Investimento por gestor'}
-          rows={investments}
-          empty={
-            s.manager ? 'Nenhum investimento por conta neste período.' : 'Nenhum gestor cadastrado.'
-          }
-          cols={[
-            [
-              s.manager ? 'Conta' : 'Gestor',
-              (a) => a.name,
-              (a) => (a.account ? a.name : <ManagerName member={a.member} />),
-            ],
-            [
-              'Plataforma',
-              (a) => find(s.platforms, a.account?.platform_id ?? a.member?.platform_id)?.name || '—',
-            ],
-            ...(['sales', 'warm', 'other', 'total'] as const).map(
-              (k, i) =>
-                [
-                  ['Vendas', 'Aquecimento', 'Outros', 'Total'][i],
-                  (a: (typeof investments)[number]) => a[k] / 100,
-                  (a: (typeof investments)[number]) => fmt(a[k]),
-                  'num',
-                ] as import('./shared').Col<(typeof investments)[number]>,
-            ),
-            ['Part.', (a) => (total ? a.total / total : 0), (a) => percent(a.total, total)],
-            [
-              'Ações',
-              () => '',
-              (a) => (
-                <div className="row">
-                  <button
-                    title="Ver detalhes"
-                    onClick={() =>
-                      open(
-                        a.account
-                          ? { type: 'detail', key: 'accounts', id: a.account.id }
-                          : { type: 'list', title: a.name, rows: a.items },
-                      )
-                    }
-                  >
-                    <Eye />
-                  </button>
-                  {a.member && (
-                    <button
-                      title="Vincular contas"
-                      onClick={() => open({ type: 'manager', id: a.member?.id })}
-                    >
-                      <Pencil />
-                    </button>
-                  )}
+      {(trend || pending.length > 0) && (
+        <div className="row insights card">
+          {trend && (
+            <div>
+              <small>
+                Média diária · {trend.elapsed} {trend.elapsed === 1 ? 'dia' : 'dias'}
+              </small>
+              <strong>{fmt(trend.daily)}</strong>
+            </div>
+          )}
+          {trend?.projected != null && (
+            <div title="Média por dia corrido multiplicada pelos dias do mês, incluindo hoje no cálculo da média.">
+              <small>Projeção do mês pela média diária</small>
+              <strong>{fmt(trend.projected)}</strong>
+            </div>
+          )}
+          {!!pending.length && (
+            <button
+              className="btn review"
+              onClick={() => open({ type: 'list', title: 'Pendentes de classificação', rows: pending })}
+            >
+              {pending.length} a classificar · {fmt(sum(pending))} <ArrowRight />
+            </button>
+          )}
+        </div>
+      )}
+    </>,
+    <div className="chartGrid">
+      <Evolution rows={rows} prev={prev} />
+      <Distribution rows={rows} />
+    </div>,
+    <div className="bottomGrid">
+      <section className="card platforms">
+        <h2>Investimento por plataforma</h2>
+        {s.platforms
+          .filter(
+            (p) =>
+              (!p.archived_at || rows.some((x) => byAccount.get(x.account_id)?.platform_id === p.id)) &&
+              (!f.platform?.length || f.platform.includes(p.id)),
+          )
+          .map((p) => {
+            const n = sum(rows.filter((x) => byAccount.get(x.account_id)?.platform_id === p.id))
+            return (
+              <button key={p.id} onClick={() => filter({ ...f, platform: [p.id] })}>
+                <div>
+                  <Logo code={p.code} />
+                  {p.name}
+                  <b>{fmt(n)}</b>
+                  <small>{percent(n, total)}</small>
                 </div>
-              ),
-              'stickyCell',
-            ],
-          ]}
-        />
-      </div>
+                <div className="track">
+                  <i
+                    style={{
+                      background: brand.platforms[p.code] || brand.accent,
+                      width: percentCSS(n, total),
+                    }}
+                  />
+                </div>
+              </button>
+            )
+          })}
+      </section>
       <Table
-        title="Últimos lançamentos"
-        search={false}
-        exp={false}
-        rows={[...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)}
-        tools={
-          <Link className="textBtn" href="/lancamentos">
-            Ver todos <ArrowRight />
-          </Link>
-        }
-        cols={shortCols({ s, fmt, open, date }, !s.manager)}
+        title={s.manager ? 'Investimento por conta' : 'Investimento por gestor'}
+        rows={investments}
+        empty={s.manager ? 'Nenhum investimento por conta neste período.' : 'Nenhum gestor cadastrado.'}
+        cols={[
+          [
+            s.manager ? 'Conta' : 'Gestor',
+            (a) => a.name,
+            (a) => (
+              <span className="row">
+                {a.member && <b className="rank">{investments.indexOf(a) + 1}</b>}
+                {a.account ? (
+                  a.name
+                ) : a.member ? (
+                  <Link className="textBtn" href={'/gestores?id=' + a.member.id}>
+                    <ManagerName member={a.member} />
+                  </Link>
+                ) : (
+                  <ManagerName />
+                )}
+              </span>
+            ),
+          ],
+          [
+            'Plataforma',
+            (a) => find(s.platforms, a.account?.platform_id ?? a.member?.platform_id)?.name || '—',
+          ],
+          ...(['sales', 'warm', 'other', 'total'] as const).map(
+            (k, i) =>
+              [
+                ['Vendas', 'Aquecimento', 'Outros', 'Total'][i],
+                (a: (typeof investments)[number]) => a[k] / 100,
+                (a: (typeof investments)[number]) => fmt(a[k]),
+                'num',
+              ] as import('./shared').Col<(typeof investments)[number]>,
+          ),
+          [
+            'Part.',
+            (a) => (total ? a.total / total : 0),
+            (a) => (
+              <div>
+                {percent(a.total, total)}
+                <progress className="share" value={a.total} max={total || 1} />
+              </div>
+            ),
+          ],
+          [
+            'Média/dia',
+            (a) => (trend ? Math.round(a.total / trend.elapsed) / 100 : '—'),
+            (a) => (trend ? fmt(Math.round(a.total / trend.elapsed)) : '—'),
+          ],
+          ['Contas com gasto', (a) => new Set(a.items.map((x) => x.account_id)).size],
+          [
+            'Ações',
+            () => '',
+            (a) => (
+              <div className="row">
+                <button
+                  title="Ver detalhes"
+                  onClick={() =>
+                    open(
+                      a.account
+                        ? { type: 'detail', key: 'accounts', id: a.account.id }
+                        : { type: 'list', title: a.name, rows: a.items },
+                    )
+                  }
+                >
+                  <Eye />
+                </button>
+                {a.member && (
+                  <button
+                    title="Vincular contas"
+                    onClick={() => open({ type: 'manager', id: a.member?.id })}
+                  >
+                    <Pencil />
+                  </button>
+                )}
+              </div>
+            ),
+            'stickyCell',
+          ],
+        ]}
       />
+    </div>,
+    <Table
+      title="Últimos lançamentos"
+      search={false}
+      exp={false}
+      rows={[...rows].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5)}
+      tools={
+        <Link className="textBtn" href="/lancamentos">
+          Ver todos <ArrowRight />
+        </Link>
+      }
+      cols={shortCols({ s, fmt, open, date }, !s.manager)}
+    />,
+  ]
+  return (
+    <>
+      <details className="layoutMenu">
+        <summary className="textBtn">Personalizar painel</summary>
+        <div className="card block">
+          {layout.map(({ name, visible }, i) => (
+            <div className="between" key={name}>
+              <label className="check">
+                <input type="checkbox" checked={visible} onChange={() => update(i, 0)} />
+                {name}
+              </label>
+              <div className="row">
+                <button
+                  className="btn"
+                  aria-label={'Subir ' + name}
+                  disabled={!i}
+                  onClick={() => update(i, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  className="btn"
+                  aria-label={'Descer ' + name}
+                  disabled={i === layout.length - 1}
+                  onClick={() => update(i, 1)}
+                >
+                  ↓
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </details>
+      {layout
+        .filter((x) => x.visible)
+        .map((x) => (
+          <Fragment key={x.name}>{sections[names.indexOf(x.name)]}</Fragment>
+        ))}
     </>
   )
 }
@@ -553,11 +670,13 @@ export function Evolution({
 function Distribution({ rows }: { rows: Expense[] }) {
   const { s, f, fmt, filter } = usePanel()
   const total = sum(rows)
-  const data = s.categories
+  const [zero, setZero] = useState(false)
+  const all = s.categories
     .map((c) => ({ ...c, value: sum(rows.filter((x) => x.category_id === c.id)) }))
     .filter(
       (c) => (!c.archived_at || c.value) && (!f.category_id?.length || f.category_id.includes(c.id)),
     )
+  const data = all.filter((c) => zero || c.value || f.category_id?.includes(c.id))
   const pick = (id: string) =>
     filter({ ...f, category_id: f.category_id?.length === 1 && f.category_id[0] === id ? [] : [id] })
   const [hover, set] = useState('')
@@ -602,6 +721,13 @@ function Distribution({ rows }: { rows: Expense[] }) {
           </div>
         </div>
         <div className="categoryList">
+          {!data.length && <small>Sem gastos no período</small>}
+          {all.some((c) => !c.value) && (
+            <label className="check">
+              <input type="checkbox" checked={zero} onChange={(e) => setZero(e.target.checked)} />
+              Mostrar zeradas
+            </label>
+          )}
           {data.map((c) => (
             <button
               key={c.id}

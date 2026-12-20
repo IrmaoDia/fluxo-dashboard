@@ -93,7 +93,7 @@ export async function mcp(req: Request, keys?: JWTVerifyGetKey) {
         if (profile?.kind !== 'gestor' || profile.revoked) return deny(403)
         managerId = profile.id
       }
-      permissions = scopes
+      permissions = managerId ? scopes.filter((p) => p !== 'reports:read') : scopes
     } else {
       if (payload.sub !== process.env.OAUTH_SUBJECT) return deny(403)
       permissions = granted.filter((s) => scopes.includes(s))

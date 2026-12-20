@@ -19,6 +19,7 @@ if (process.env.MIGRATION_URL) throw Error('Remova MIGRATION_URL para rodar some
 if (await portBusy(55437)) {
   if (!process.env.DATABASE_URL) throw Error('Porta do banco em uso e .env.local ausente.')
   await import('./migrate.mjs')
+  await import('./daily.mjs')
 } else await import('./local.mjs')
 const child = spawn(
   process.execPath,

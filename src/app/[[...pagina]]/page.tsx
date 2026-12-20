@@ -28,6 +28,7 @@ export default async function Page({
     }
   }
   if (typeof access === 'object') {
+    if (pages.some((p) => p.path === path && p.admin)) redirect('/')
     if (access.profile.kind === 'gestor')
       return <Panel authenticated managerName={access.profile.name} managerId={access.profile.id} />
     if (path !== '/') redirect('/')

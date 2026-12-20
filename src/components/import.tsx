@@ -34,7 +34,7 @@ export function ImportForm() {
         }
       })
       const dates = records.map((x) => String((x as any).date)).sort()
-      if (!records.length || records.length > 500) throw Error('Envie entre 1 e 500 linhas.')
+      if (!records.length || records.length > 2000) throw Error('Envie entre 1 e 2000 linhas.')
       const data = {
         source: 'arquivo',
         external_source: 'arquivo',
@@ -57,7 +57,7 @@ export function ImportForm() {
       {!preview ? (
         <>
           <p>
-            Envie um CSV ou XLSX com até 500 linhas de uma única moeda. Use datas AAAA-MM-DD, IDs em
+            Envie um CSV ou XLSX com até 2000 linhas de uma única moeda. Use datas AAAA-MM-DD, IDs em
             texto, valor em centavos e tags separadas por |.
           </p>
           <button

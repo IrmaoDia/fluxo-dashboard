@@ -1,9 +1,11 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ChevronDown, Pencil, Plus } from 'lucide-react'
 import { find, type Member } from '@/lib/domain'
 import { Logo } from './dashboard'
-import { Table, usePanel, type Modal } from './shared'
+import { active, filterRows, previous, pace, today, sum } from '@/lib/finance'
+import { Evolution } from './dashboard'
+import { api, Table, usePanel, type Modal } from './shared'
 
 export function ManagerName({ member }: { member?: Member }) {
   const { s } = usePanel()
@@ -52,8 +54,15 @@ export function ManagerFilter() {
   )
 }
 
-export function TeamSettings() {
-  const { s, open } = usePanel()
+export function TeamSettings({ directory = false }: { directory?: boolean }) {
+  const [selected, pick] = useState(() =>
+    directory ? new URLSearchParams(window.location.search).get('id') || '' : '',
+  )
+  const { s, open, save, busy, f, fmt, time } = usePanel()
+  const member = s.members.find((m) => m.id === selected)
+  const accounts = s.accounts.filter((a) => a.manager_id === selected)
+  const rows = filterRows(s, s.expenses.filter(active), { ...f, manager_id: [selected] })
+  const avg = pace(f, rows, today(s.settings.timezone))
   return (
     <>
       {s.manager && (
@@ -68,7 +77,7 @@ export function TeamSettings() {
           </p>
         </section>
       )}
-      {(!s.manager || s.platforms[0]?.code === 'meta_ads') && (
+      {!directory && (!s.manager || s.platforms[0]?.code === 'meta_ads') && (
         <Table
           title="Seus portfólios empresariais"
           rows={s.portfolios}
@@ -103,14 +112,95 @@ export function TeamSettings() {
           ]}
         />
       )}
-      {!s.manager && (
+      {directory && member && (
+        <section className="card block">
+          <div className="between">
+            <h2>{member.name}</h2>
+            <button className="textBtn" onClick={() => pick('')}>
+              Fechar detalhes
+            </button>
+          </div>
+          <p>
+            {member.email} · {accounts.length} contas · {fmt(sum(rows))} no período{' '}
+            {avg && ' · ' + fmt(avg.daily) + '/dia'}
+          </p>
+          <p>
+            Claude ·{' '}
+            {member.revoked
+              ? 'Acesso revogado'
+              : member.last_call
+                ? 'Última chamada em ' + time(member.last_call)
+                : 'Sem chamadas registradas'}
+          </p>
+          <div className="row">
+            {accounts.map((a) => (
+              <button
+                key={a.id}
+                className="btn"
+                onClick={() => open({ type: 'detail', key: 'accounts', id: a.id })}
+              >
+                {a.name} · {find(s.portfolios, a.portfolio_id)?.name || 'Sem BM'}
+              </button>
+            ))}
+          </div>
+          <div className="row">
+            <button className="btn" onClick={() => open({ type: 'list', title: member.name, rows })}>
+              Ver lançamentos
+            </button>
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    'Alterar o acesso de ' +
+                      member.name +
+                      ' no painel e no Claude para ' +
+                      (member.read_only ? 'edição?' : 'somente leitura?'),
+                  )
+                )
+                  save({ action: 'permission', id: member.id, readOnly: !member.read_only }, false)
+              }}
+            >
+              {member.read_only ? 'Permitir edição' : 'Restringir à leitura'}
+            </button>
+          </div>
+          <Evolution
+            rows={rows}
+            prev={filterRows(s, s.expenses.filter(active), {
+              ...f,
+              ...previous(f),
+              manager_id: [selected],
+            })}
+            forced="Total"
+          />
+          <Activities key={selected} id={selected} />
+        </section>
+      )}
+      {directory && !s.manager && (
         <Table
           title="Gestores e usuários"
           rows={s.members}
           exp={false}
           empty="Os novos cadastros aparecerão aqui."
           cols={[
-            ['Nome', (m) => m.name, (m) => <ManagerName member={m} />],
+            [
+              'Nome',
+              (m) => m.name,
+              (m) =>
+                m.kind === 'gestor' ? (
+                  <button className="textBtn" onClick={() => pick(m.id)}>
+                    <ManagerName member={m} />
+                  </button>
+                ) : (
+                  m.name
+                ),
+            ],
+            [
+              'Acesso',
+              (m) =>
+                m.kind !== 'gestor' ? 'Sem dados financeiros' : m.read_only ? 'Leitura' : 'Edição',
+            ],
             ['Perfil', (m) => (m.kind === 'gestor' ? 'Gestor' : 'Outro')],
             ['E-mail de cadastro', (m) => m.email],
             ['Identificador', (m) => m.id.slice(0, 8).toUpperCase()],
@@ -130,6 +220,80 @@ export function TeamSettings() {
         />
       )}
     </>
+  )
+}
+const actions: Record<string, string> = {
+  ledgerAdd: 'Registro financeiro incluído',
+  ledgerArchive: 'Situação financeira alterada',
+  syncAds: 'Campanhas sincronizadas',
+  schedule: 'Fechamentos configurados',
+  productLink: 'Produto vinculado à conta',
+  mcp: 'Chamada do Claude',
+  save: 'Cadastro atualizado',
+  expense: 'Lançamento salvo',
+  manager: 'Vínculo de gestor',
+  portfolio: 'Portfólio alterado',
+  bulk: 'Alteração em massa',
+  archive: 'Arquivamento ou restauração',
+  copy: 'Mês duplicado',
+  permission: 'Permissão alterada',
+  settings: 'Preferências alteradas',
+  commit: 'Importação confirmada',
+  validate: 'Prévia de importação',
+  undo: 'Importação desfeita',
+  deleteSync: 'Sincronização excluída',
+  revoke: 'Acesso do Claude alterado',
+  merge: 'Categorias mescladas',
+}
+export function Activities({ id }: { id?: string }) {
+  const { s, time } = usePanel()
+  const [offset, page] = useState(0),
+    [rows, set] = useState<{ actor: string; action: string; created_at: string }[]>([]),
+    [error, fail] = useState('')
+  useEffect(() => {
+    let live = true
+    fail('')
+    set([])
+    api({ action: 'activities', offset, id })
+      .then((r) => {
+        if (live) set(r)
+      })
+      .catch((e) => {
+        if (live) fail(e.message)
+      })
+    return () => {
+      live = false
+    }
+  }, [id, offset, s.version])
+  return (
+    <Table
+      title={'Atividades · página ' + (offset / 50 + 1)}
+      limit={50}
+      rows={rows.slice(0, 50)}
+      empty={error || 'Sem atividades registradas'}
+      tools={
+        <>
+          <button className="btn" disabled={!offset} onClick={() => page(offset - 50)}>
+            Anterior
+          </button>
+          <button className="btn" disabled={rows.length <= 50} onClick={() => page(offset + 50)}>
+            Próxima
+          </button>
+        </>
+      }
+      cols={[
+        ['Quando', (r) => time(r.created_at)],
+        [
+          'Usuário',
+          (r) =>
+            r.actor === 'admin'
+              ? 'Administrador'
+              : (r.actor.startsWith('oauth:') ? 'Claude · ' : '') +
+                (s.members.find((m) => r.actor.endsWith(m.id))?.name || 'Sistema'),
+        ],
+        ['Ação', (r) => actions[r.action] || r.action.replaceAll('_', ' ')],
+      ]}
+    />
   )
 }
 export function LinksForm({ modal }: { modal: Modal }) {

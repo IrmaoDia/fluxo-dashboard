@@ -39,4 +39,5 @@ if (!(await sql`select 1 from pg_database where datname='fluxo_test'`).length)
   await sql`create database fluxo_test`
 await sql.end()
 await import('./migrate.mjs')
+await import('./daily.mjs')
 console.log('PostgreSQL local pronto na porta 55437. Mantenha este processo aberto.')

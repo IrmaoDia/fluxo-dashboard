@@ -75,7 +75,8 @@ export async function snapshot(tx: Tx, write = false, managerId?: string): Promi
     await tx`select * from fluxo.workspaces where id=${workspace} ${write ? tx`for update` : tx``}`
   const [profile] = managerId
     ? await tx`
-    select id,name,email,kind,platform_id,settings,revoked,last_call from fluxo.members
+    select id,name,email,kind,platform_id,settings,
+      coalesce((to_jsonb(m)->>'read_only')::boolean,false) as read_only,revoked,last_call from fluxo.members m
     where workspace_id=${workspace} and id=${managerId} and kind='gestor'`
     : []
   ensure(!managerId || profile, 'Gestor indisponível.')
@@ -120,7 +121,8 @@ export async function snapshot(tx: Tx, write = false, managerId?: string): Promi
     ? []
     : await tx<
         State['members']
-      >`select id,name,email,kind,platform_id from fluxo.members where workspace_id=${workspace} order by created_at desc`
+      >`select id,name,email,kind,platform_id,coalesce((to_jsonb(m)->>'read_only')::boolean,false) as read_only,
+        last_call,revoked,created_at from fluxo.members m where workspace_id=${workspace} order by created_at desc`
   const portfolios = await tx<State['portfolios']>`
     select id,name,external_id,owner_id from fluxo.portfolios where workspace_id=${workspace}
     ${
@@ -137,6 +139,7 @@ export async function snapshot(tx: Tx, write = false, managerId?: string): Promi
       ? {
           id: profile.id,
           name: profile.name,
+          read_only: profile.read_only,
           email: profile.email,
           kind: profile.kind,
           platform_id: profile.platform_id,
@@ -168,8 +171,15 @@ export async function write<T>(identity: Actor, action: string, fn: (c: Context)
     const actor = actorName(identity)
     const s = await snapshot(tx, true, typeof identity === 'string' ? undefined : identity.managerId)
     ensure(
-      actor === 'admin' || (typeof identity === 'object' && !identity.oauth) || !s.integration.revoked,
+      actor === 'admin' ||
+        actor === 'ads' ||
+        (typeof identity === 'object' && !identity.oauth) ||
+        !s.integration.revoked,
       'Acesso revogado.',
+    )
+    ensure(
+      !s.manager?.read_only || action === 'revoke' || action === 'settings',
+      'Seu acesso permite apenas consultar os dados.',
     )
     const result = await fn({ tx, s, actor })
     await audit(tx, actor, action, { version: s.version })

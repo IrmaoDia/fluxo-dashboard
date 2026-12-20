@@ -14,7 +14,9 @@ import {
   message,
   text,
 } from '@/lib/domain'
-import { active, filterRows, sum, groups, report, variation } from '@/lib/finance'
+import { queryExpenses } from '@/services/query'
+import { summary } from '@/lib/summary'
+import { active, filterRows, groups, report, variation } from '@/lib/finance'
 import { read, write } from '@/services/db'
 import { saveEntity, saveExpense } from '@/services/expenses'
 import { validate, commit } from '@/services/imports'
@@ -43,7 +45,7 @@ const filters = {
   account_id: z.array(uuid).optional(),
   category_id: z.array(uuid).optional(),
   tag: z.array(uuid).optional(),
-  source: z.array(z.enum(['manual', 'arquivo', 'claude_mcp'])).optional(),
+  source: z.array(z.enum(['manual', 'arquivo', 'claude_mcp', 'ads'])).optional(),
 }
 const importScopes = ['expenses:write', 'accounts:write', 'categories:write', 'imports:read']
 const allowed = (identity: Identity, list: string[]) =>
@@ -67,6 +69,7 @@ export function serverFor(identity: Identity) {
     run: (data: z.output<z.ZodObject<T>>) => Promise<unknown>,
   ) {
     required[name] = need
+    if (managerId && need.includes('reports:read')) return
     const schema = z.object(shape)
     server.registerTool(
       name,
@@ -177,15 +180,8 @@ export function serverFor(identity: Identity) {
       { ...filters, ...paging },
       async (data) => {
         ensure(data.from <= data.to, 'Período inválido.')
-        const s = await read(managerId)
-        const rows = filterRows(s, s.expenses.filter(active), data).filter(
-          (x) => !pending || find(s.categories, x.category_id)?.role === 'pending',
-        )
-        return {
-          count: rows.length,
-          page: data.page,
-          records: rows.slice((data.page - 1) * data.page_size, data.page * data.page_size),
-        }
+        const { records, count } = await queryExpenses(data, managerId, pending, data)
+        return { count, page: data.page, records }
       },
     )
   }
@@ -228,7 +224,12 @@ export function serverFor(identity: Identity) {
       const items = report(s, rows, data.group),
         total = items.reduce((a, v) => a + v.amount_minor, 0)
       ensure(Number.isSafeInteger(total), 'Reduza o período.')
-      return { currency: data.currency, total_minor: total, items }
+      return {
+        currency: data.currency,
+        total_minor: total,
+        items,
+        ...(!managerId && data.group === 'Mensal' ? { analysis: summary(s, data) } : {}),
+      }
     },
   )
   tool(
@@ -238,10 +239,11 @@ export function serverFor(identity: Identity) {
     { ...filters, previous_from: day, previous_to: day },
     async (data) => {
       ensure(data.from <= data.to && data.previous_from <= data.previous_to, 'Período inválido.')
-      const s = await read(managerId),
-        rows = s.expenses.filter(active)
-      const a = sum(filterRows(s, rows, data)),
-        b = sum(filterRows(s, rows, { ...data, from: data.previous_from, to: data.previous_to }))
+      const { total: a } = await queryExpenses(data, managerId)
+      const { total: b } = await queryExpenses(
+        { ...data, from: data.previous_from, to: data.previous_to },
+        managerId,
+      )
       return {
         currency: data.currency,
         current_minor: a,

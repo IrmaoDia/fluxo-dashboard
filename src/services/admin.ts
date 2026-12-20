@@ -9,6 +9,10 @@ import {
   supabaseOAuth,
   type Tx,
 } from './db'
+import { analyze, frequencies, runJobs } from './jobs'
+import { lookupAccount, previewAds, commitAds, connected } from './providers'
+import { ledgerEntry } from '@/lib/ledger'
+import { day, currency } from '@/lib/domain'
 import { saveLinks } from './team'
 import { mutate } from './expenses'
 import { validate, commit, undo, deleteSync } from './imports'
@@ -50,6 +54,108 @@ export async function admin(body: Record<string, unknown>, managerId?: string) {
   const action = text.parse(body.action)
   const actor = managerId ? { managerId } : 'admin'
   switch (action) {
+    case 'analyze':
+    case 'schedule':
+    case 'jobs':
+    case 'runJobs': {
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      if (action === 'analyze') return analyze(body.filter)
+      if (action === 'runJobs') return runJobs(false)
+      if (action === 'schedule') {
+        const list = body.list
+        ensure(
+          Array.isArray(list) && list.every((x) => frequencies.includes(x)),
+          'Frequência inválida.',
+        )
+        return write(actor, action, async ({ tx }) => {
+          await tx`update fluxo.workspaces set frequencies=${list} where id=${workspace}`
+          return { ok: true }
+        })
+      }
+      const [w] = await db()`select frequencies from fluxo.workspaces where id=${workspace}`
+      const jobs =
+        await db()`select key,status,result,created_at from fluxo.jobs where workspace_id=${workspace} order by created_at desc limit 40`
+      return {
+        list: w.frequencies,
+        jobs,
+        ai: !!(process.env.ANTHROPIC_API_KEY && process.env.CLAUDE_MODEL),
+      }
+    }
+    case 'lookupAccount':
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      return lookupAccount(body.platform, body.external)
+    case 'providers':
+    case 'previewAds':
+    case 'commitAds':
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      return action === 'providers'
+        ? connected()
+        : action === 'previewAds'
+          ? previewAds(body.id, body.from, body.to)
+          : commitAds(body.id)
+    case 'productMap':
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      return db()`select a.id,p.name from fluxo.accounts a join fluxo.products p on a.workspace_id=p.workspace_id and p.id=a.product_id where a.workspace_id=${workspace}`
+    case 'productLink': {
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      const id = uuid.parse(body.id),
+        name = body.name === '' ? null : text.parse(body.name)
+      return write(actor, action, async ({ tx }) => {
+        const [product] = name
+          ? await tx`insert into fluxo.products(workspace_id,name,color) values(${workspace},${name},'#8114ed') on conflict (workspace_id,lower(name)) do update set archived_at=null returning id`
+          : []
+        const [a] =
+          await tx`update fluxo.accounts set product_id=${product?.id ?? null} where workspace_id=${workspace} and id=${id} returning id`
+        ensure(a, 'Conta indisponível.')
+        return a
+      })
+    }
+    case 'ledger': {
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      return db()`select * from fluxo.ledger where workspace_id=${workspace} and currency=${currency.parse(body.currency)} and date between ${day.parse(body.from)} and ${day.parse(body.to)} order by date desc,created_at desc`
+    }
+    case 'ledgerAdd':
+    case 'ledgerArchive': {
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      return write(actor, action, async ({ tx, s }) => {
+        if (action === 'ledgerArchive') {
+          const [r] =
+            await tx`update fluxo.ledger set archived_at=case when archived_at is null then now() else null end where workspace_id=${workspace} and id=${uuid.parse(body.id)} returning id`
+          ensure(r, 'Registro indisponível.')
+          return r
+        }
+        const row = ledgerEntry.parse(body.data)
+        ensure(!row.account_id || s.accounts.some((a) => a.id === row.account_id), 'Conta inválida.')
+        ensure(
+          row.kind === 'Faturamento' || !(row.sales || row.visits || row.customers),
+          'Métricas exigem faturamento.',
+        )
+        const [r] =
+          await tx`insert into fluxo.ledger ${tx({ ...row, workspace_id: workspace })} returning id`
+        return r
+      })
+    }
+    case 'permission': {
+      ensure(!managerId && typeof body.readOnly === 'boolean', 'Acesso restrito ao administrador.')
+      const id = uuid.parse(body.id),
+        flag = body.readOnly
+      return write(actor, action, async ({ tx }) => {
+        const [m] =
+          await tx`update fluxo.members set read_only=${flag} where workspace_id=${workspace} and id=${id} and kind='gestor' returning id`
+        ensure(m, 'Gestor indisponível.')
+        return m
+      })
+    }
+    case 'activities': {
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      const offset = Number(body.offset ?? 0)
+      ensure(Number.isSafeInteger(offset) && offset >= 0, 'Página inválida.')
+      const id = body.id ? uuid.parse(body.id) : null
+      const sql = db()
+      return sql`select actor,action,created_at from fluxo.events where workspace_id=${workspace}
+        ${id ? sql`and actor in (${'gestor:' + id},${'oauth:gestor:' + id})` : sql``}
+        order by created_at desc,id desc limit 51 offset ${offset}`
+    }
     case 'managerConnections':
       ensure(!managerId, 'Acesso restrito ao administrador.')
       if (!supabaseOAuth() || !process.env.OAUTH_CLIENT_ID) return []
@@ -77,6 +183,8 @@ export async function admin(body: Record<string, unknown>, managerId?: string) {
           return { ...s, revisions, validations }
         }
         const data: Record<string, unknown> = {}
+        const [optional] = await tx`select to_regclass('fluxo.ledger') is not null as ledger,
+          to_regclass('fluxo.jobs') is not null as jobs`
         for (const key of [
           'workspaces',
           'platforms',
@@ -92,6 +200,8 @@ export async function admin(body: Record<string, unknown>, managerId?: string) {
           'validations',
           'revisions',
           'events',
+          ...(optional.ledger ? ['ledger'] : []),
+          ...(optional.jobs ? ['jobs'] : []),
         ])
           data[key] =
             await tx`select * from fluxo.${tx(key)} where ${tx(key === 'workspaces' ? 'id' : 'workspace_id')}=${workspace}`
@@ -137,7 +247,7 @@ export async function limitedBody(req: Request) {
     const { value, done } = await reader.read()
     if (done) break
     size += value.length
-    if (size > 1048576) {
+    if (size > 4194304) {
       await reader.cancel()
       throw new RangeError()
     }
