@@ -263,7 +263,7 @@ export async function mutate(c: Context, input: unknown) {
         await tx`update fluxo.members set settings=${json(tx, a.data)} where workspace_id=${workspace} and id=${s.manager.id}`
         break
       }
-      await tx`update fluxo.workspaces set settings=${json(tx, a.data)} where id=${workspace}`
+      await tx`update fluxo.workspaces set settings=settings || ${json(tx, a.data)}::jsonb where id=${workspace}`
       break
     case 'revoke':
       if (s.manager) {

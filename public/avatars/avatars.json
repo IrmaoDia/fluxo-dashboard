@@ -1,0 +1,82 @@
+[
+  {
+    "id": "gestor-ia",
+    "name": "Gestor IA",
+    "src": "/avatars/gestor-ia.png"
+  },
+  {
+    "id": "chora-zuk",
+    "name": "Chora Zuk",
+    "src": "/avatars/chora-zuk.png"
+  },
+  {
+    "id": "gestor-do-roi",
+    "name": "Gestor do ROI",
+    "src": "/avatars/gestor-do-roi.png"
+  },
+  {
+    "id": "rei-do-warm-up",
+    "name": "Rei do Warm-up",
+    "src": "/avatars/rei-do-warm-up.png"
+  },
+  {
+    "id": "mestre-da-escala",
+    "name": "Mestre da Escala",
+    "src": "/avatars/mestre-da-escala.png"
+  },
+  {
+    "id": "cacador-de-cpa",
+    "name": "Caçador de CPA",
+    "src": "/avatars/cacador-de-cpa.png"
+  },
+  {
+    "id": "rei-do-contingenciamento",
+    "name": "Rei do Contingenciamento",
+    "src": "/avatars/rei-do-contingenciamento.png"
+  },
+  {
+    "id": "zumbi-do-trafego",
+    "name": "Zumbi do Tráfego",
+    "src": "/avatars/zumbi-do-trafego.png"
+  },
+  {
+    "id": "destruidor-de-orcamento",
+    "name": "Destruidor de Orçamento",
+    "src": "/avatars/destruidor-de-orcamento.png"
+  },
+  {
+    "id": "mago-do-pixel",
+    "name": "Mago do Pixel",
+    "src": "/avatars/mago-do-pixel.png"
+  },
+  {
+    "id": "rei-do-black",
+    "name": "Rei do Black",
+    "src": "/avatars/rei-do-black.png"
+  },
+  {
+    "id": "gestor-de-madrugada",
+    "name": "Gestor de Madrugada",
+    "src": "/avatars/gestor-de-madrugada.png"
+  },
+  {
+    "id": "senhor-das-bms",
+    "name": "Senhor das BMs",
+    "src": "/avatars/senhor-das-bms.png"
+  },
+  {
+    "id": "domador-do-algoritmo",
+    "name": "Domador do Algoritmo",
+    "src": "/avatars/domador-do-algoritmo.png"
+  },
+  {
+    "id": "editor",
+    "name": "Editor",
+    "src": "/avatars/editor.png"
+  },
+  {
+    "id": "copywriter",
+    "name": "Copywriter",
+    "src": "/avatars/copywriter.png"
+  }
+]

@@ -169,6 +169,7 @@ export type Summary = {
   totals: Record<string, number>
 }
 export type State = Catalog & {
+  adminAvatar?: string
   manager?: Member
   members: Member[]
   portfolios: Portfolio[]

@@ -81,10 +81,18 @@ export function Records() {
         <div className="row">
           <details className="more">
             <summary className="btn">Mais ações</summary>
-            <button className="btn" onClick={() => open({ type: 'copy' })}>
-              <Copy />
-              Duplicar mês
-            </button>
+            <div className="grid gap-2">
+              {!s.manager && (
+                <button className="btn" onClick={() => open({ type: 'expense' })}>
+                  <Plus />
+                  Novo lançamento
+                </button>
+              )}
+              <button className="btn" onClick={() => open({ type: 'copy' })}>
+                <Copy />
+                Duplicar mês
+              </button>
+            </div>
           </details>
           <button className="btn" onClick={() => open({ type: 'import' })}>
             <Upload />

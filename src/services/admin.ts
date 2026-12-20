@@ -17,6 +17,7 @@ import { saveLinks } from './team'
 import { mutate } from './expenses'
 import { validate, commit, undo, deleteSync } from './imports'
 import { ensure, text, uuid } from '@/lib/domain'
+import avatars from '../../public/avatars/avatars.json'
 export async function detail(id: string, managerId?: string) {
   return db().begin('read only', async (tx) => {
     const [row] =
@@ -54,6 +55,18 @@ export async function admin(body: Record<string, unknown>, managerId?: string) {
   const action = text.parse(body.action)
   const actor = managerId ? { managerId } : 'admin'
   switch (action) {
+    case 'avatar': {
+      ensure(!managerId, 'Acesso restrito ao administrador.')
+      const id = body.id
+      ensure(
+        id === null || (typeof id === 'string' && avatars.some((a) => a.id === id)),
+        'Avatar inválido.',
+      )
+      return write(actor, action, async ({ tx }) => {
+        await tx`update fluxo.workspaces set settings=(settings - 'admin_avatar') || ${tx.json(id === null ? {} : { admin_avatar: id })}::jsonb where id=${workspace}`
+        return { ok: true }
+      })
+    }
     case 'analyze':
     case 'schedule':
     case 'jobs':

@@ -46,7 +46,8 @@ test('abre o calendário pelo campo, seleciona dia e competência e mantém o fo
   page: p,
 }) => {
   await p.setViewportSize({ width: 390, height: 844 })
-  await p.goto('/')
+  await p.goto('/lancamentos')
+  await p.getByText('Mais ações', { exact: true }).click()
   await p.getByRole('button', { name: 'Novo lançamento' }).click()
   await expect(p.getByRole('dialog')).not.toContainText('Produto')
   const date = p.locator('.dateTrigger')

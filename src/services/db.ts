@@ -133,6 +133,7 @@ export async function snapshot(tx: Tx, write = false, managerId?: string): Promi
     }
     order by name`
   if (managerId) for (const bm of portfolios) if (bm.owner_id !== managerId) bm.owner_id = null
+  const { admin_avatar, ...defaults } = w.settings
   return {
     ...catalog,
     manager: profile
@@ -150,7 +151,8 @@ export async function snapshot(tx: Tx, write = false, managerId?: string): Promi
     expenses,
     batches,
     version: String(w.version),
-    settings: profile?.settings ?? w.settings,
+    adminAvatar: managerId ? undefined : admin_avatar,
+    settings: profile?.settings ?? defaults,
     integration: {
       url: resource(),
       configured: configured() && (!managerId || supabaseOAuth()),

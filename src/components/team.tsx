@@ -242,6 +242,7 @@ const actions: Record<string, string> = {
   copy: 'Mês duplicado',
   permission: 'Permissão alterada',
   settings: 'Preferências alteradas',
+  avatar: 'Avatar do administrador alterado',
   commit: 'Importação confirmada',
   validate: 'Prévia de importação',
   undo: 'Importação desfeita',

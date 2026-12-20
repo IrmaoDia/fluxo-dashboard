@@ -11,7 +11,6 @@ import {
   Moon,
   Search,
   Plus,
-  RefreshCw,
   CalendarDays,
   SlidersHorizontal,
   X,
@@ -32,6 +31,8 @@ import { Dashboard } from './dashboard'
 import { Records, Reports, Catalogs, Syncs, Integrations, Settings } from './pages'
 import { Forms } from './forms'
 import { SignOut } from './access'
+import avatars from '../../public/avatars/avatars.json'
+import { AvatarSettings } from './avatar-picker'
 const subtitles: Record<string, string> = {
   '/financeiro': 'Compare receitas, investimento em mídia e despesas adicionais.',
   '/gestores': 'Selecione o nome do gestor para consultar contas, acessos e atividade.',
@@ -58,7 +59,20 @@ export default function Panel({
   const [dark, setDark] = useState(false)
   const notifications = useRef<HTMLDetailsElement>(null)
   const profileKey = 'fluxo:profile:' + (managerId || 'admin')
-  const [avatar, photo] = useState('')
+  const [localPhoto, photo] = useState('')
+  async function saveAvatar(src: string, id?: string) {
+    if (!managerId && (id || s?.adminAvatar)) {
+      const result = await save({ action: 'avatar', id: id ?? null }, false)
+      if (!result?.ok) return
+    }
+    try {
+      if (src) localStorage.setItem(profileKey, src)
+      else localStorage.removeItem(profileKey)
+      photo(src)
+    } catch {
+      toast.error('Não foi possível salvar a foto neste navegador.')
+    }
+  }
   function changeTheme(enabled: boolean) {
     setDark(enabled)
     localStorage.setItem(profileKey + ':dark', enabled ? '1' : '0')
@@ -82,8 +96,9 @@ export default function Panel({
     [small, collapse] = useState(false),
     [mobile, show] = useState(false),
     [error, fail] = useState(''),
-    [loading, spin] = useState(false),
     [busy, setBusy] = useState(false)
+  const current = avatars.find((a) => (managerId ? a.src === localPhoto : a.id === s?.adminAvatar))
+  const avatar = current?.src || localPhoto
   const lock = useRef(false),
     version = useRef(''),
     isLoading = useRef(false),
@@ -108,7 +123,6 @@ export default function Panel({
     if (!poll) isLoading.current = true
     if (poll) polling.current = true
     const id = ++seq.current
-    if (!poll) spin(true)
     try {
       const state: State = await api(undefined, poll ? version.current : '')
       if (id !== seq.current) return
@@ -142,10 +156,7 @@ export default function Panel({
       fail((e as Error).message)
     } finally {
       if (poll) polling.current = false
-      if (!poll && id === seq.current) {
-        isLoading.current = false
-        spin(false)
-      }
+      if (!poll && id === seq.current) isLoading.current = false
     }
   }
   useEffect(() => {
@@ -356,19 +367,12 @@ export default function Panel({
                 ))}
               </div>
             </details>
-            <button
-              className="btn square"
-              title="Atualizar dados"
-              aria-label="Atualizar dados"
-              disabled={loading}
-              onClick={() => load()}
-            >
-              <RefreshCw className={loading ? 'spin' : ''} />
-            </button>
-            <button className="btn primary" disabled={!s} onClick={() => open({ type: 'expense' })}>
-              <Plus />
-              Novo lançamento
-            </button>
+            {s?.manager && !s.manager.read_only && (
+              <button className="btn primary" onClick={() => open({ type: 'expense' })}>
+                <Plus />
+                Novo lançamento
+              </button>
+            )}
           </div>
         </header>
         {error && (
@@ -467,7 +471,21 @@ export default function Panel({
                 <>
                   <Settings />
                   <section className="card block">
-                    <h2>Perfil neste navegador</h2>
+                    <h2>Meu perfil</h2>
+                    <AvatarSettings
+                      key={current?.id || (localPhoto ? 'photo' : 'blank')}
+                      current={current?.id}
+                      photo={localPhoto}
+                      busy={busy}
+                      onSave={(id) =>
+                        saveAvatar(managerId ? avatars.find((a) => a.id === id)!.src : '', id)
+                      }
+                    />
+                    <p className="avatarNote">
+                      {managerId
+                        ? 'As preferências do perfil ficam neste navegador.'
+                        : 'O avatar acompanha sua conta. A foto enviada e o tema ficam neste navegador.'}
+                    </p>
                     <div className="row">
                       <label className="check">
                         <input
@@ -481,9 +499,11 @@ export default function Panel({
                         Foto do perfil{' '}
                         <input
                           type="file"
+                          disabled={busy}
                           accept="image/png,image/jpeg,image/webp"
                           onChange={(e) => {
                             const file = e.target.files?.[0]
+                            e.target.value = ''
                             if (!file) return
                             if (
                               file.size > 250000 ||
@@ -491,26 +511,14 @@ export default function Panel({
                             )
                               return void toast.error('Use PNG, JPG ou WebP de até 250 KB.')
                             const reader = new FileReader()
-                            reader.onload = () => {
-                              try {
-                                localStorage.setItem(profileKey, String(reader.result))
-                                photo(String(reader.result))
-                              } catch {
-                                toast.error('Espaço insuficiente.')
-                              }
-                            }
+                            reader.onload = () => saveAvatar(String(reader.result))
+                            reader.onerror = () => toast.error('Não foi possível ler a imagem.')
                             reader.readAsDataURL(file)
                           }}
                         />
                       </label>
                       {avatar && (
-                        <button
-                          className="btn"
-                          onClick={() => {
-                            localStorage.removeItem(profileKey)
-                            photo('')
-                          }}
-                        >
+                        <button className="btn" disabled={busy} onClick={() => saveAvatar('')}>
                           Remover foto
                         </button>
                       )}
