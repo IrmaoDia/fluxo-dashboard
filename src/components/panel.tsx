@@ -7,6 +7,8 @@ import * as Dialog from '@radix-ui/react-dialog'
 import {
   PanelLeft,
   Bell,
+  Sun,
+  Moon,
   Search,
   Plus,
   RefreshCw,
@@ -52,16 +54,22 @@ export default function Panel({
   managerName?: string
   managerId?: string
 }) {
-  const [dark, theme] = useState(false)
+  const [dark, setDark] = useState(false)
+  const notifications = useRef<HTMLDetailsElement>(null)
   const profileKey = 'fluxo:profile:' + (managerId || 'admin')
   const [avatar, photo] = useState('')
+  function changeTheme(enabled: boolean) {
+    setDark(enabled)
+    localStorage.setItem(profileKey + ':dark', enabled ? '1' : '0')
+  }
   useEffect(() => {
-    const night = localStorage.getItem(profileKey + ':dark') === '1'
-    theme(night)
-    document.documentElement.classList.toggle('dark', night)
+    setDark(localStorage.getItem(profileKey + ':dark') === '1')
     photo(localStorage.getItem(profileKey) || '')
-    return () => document.documentElement.classList.remove('dark')
   }, [profileKey])
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    return () => document.documentElement.classList.remove('dark')
+  }, [dark])
   const path = usePathname(),
     page = pages.find((p) => p.path === path) || pages[0]
   const [s, setState] = useState<State>(),
@@ -146,7 +154,19 @@ export default function Panel({
       if (!lock.current) load(true)
     }
     window.addEventListener('focus', refresh)
+    function dismissOutside(event: Event) {
+      const panel = notifications.current
+      if (panel?.open && !event.composedPath().includes(panel)) panel.open = false
+    }
+    document.addEventListener('pointerdown', dismissOutside, true)
+    document.addEventListener('focusin', dismissOutside, true)
     function key(e: KeyboardEvent) {
+      const panel = notifications.current
+      if (e.key === 'Escape' && panel?.open) {
+        panel.open = false
+        panel.querySelector('summary')?.focus()
+        return
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         open({ type: 'search' })
@@ -156,11 +176,14 @@ export default function Panel({
     window.addEventListener('keydown', key)
     return () => {
       clearInterval(tick)
+      document.removeEventListener('pointerdown', dismissOutside, true)
+      document.removeEventListener('focusin', dismissOutside, true)
       window.removeEventListener('focus', refresh)
       window.removeEventListener('keydown', key)
     }
   }, [])
   useEffect(() => {
+    if (notifications.current) notifications.current.open = false
     show(false)
     modal([])
   }, [path])
@@ -214,7 +237,7 @@ export default function Panel({
     <div
       className={`shell ${small ? 'collapsed' : ''} ${mobile ? 'mobileOpen' : ''} ${s?.settings.compact ? 'compact' : ''}`}
     >
-      <Toaster richColors position="top-center" closeButton />
+      <Toaster theme={dark ? 'dark' : 'light'} richColors position="top-center" closeButton />
       {mobile && <button aria-label="Fechar menu" className="backdrop" onClick={() => show(false)} />}
       <aside>
         <div className="logo">
@@ -270,8 +293,20 @@ export default function Panel({
           <div>
             <b title={managerName}>{managerName || 'Administrador'}</b>
             {managerName && <small>Gestor · {s?.platforms[0]?.name}</small>}
-            {authenticated ? <SignOut /> : <small>Painel administrativo</small>}
+            {authenticated ? <SignOut /> : <small>Modo local</small>}
           </div>
+          <button
+            type="button"
+            role="switch"
+            className="themeSwitch"
+            aria-label="Tema escuro"
+            aria-checked={dark}
+            title={dark ? 'Ativar modo claro' : 'Ativar modo escuro'}
+            onClick={() => changeTheme(!dark)}
+          >
+            <Sun aria-hidden="true" />
+            <Moon aria-hidden="true" />
+          </button>
         </div>
       </aside>
       <main>
@@ -290,7 +325,7 @@ export default function Panel({
             <kbd>Ctrl K</kbd>
           </button>
           <div className="row">
-            <details className="more notices">
+            <details ref={notifications} className="more notices">
               <summary className="btn square" aria-label={'Notificações · ' + notices.length}>
                 <Bell />
                 {!!notices.length && <b>{notices.length}</b>}
@@ -427,12 +462,7 @@ export default function Panel({
                         <input
                           type="checkbox"
                           checked={dark}
-                          onChange={(e) => {
-                            const v = e.target.checked
-                            theme(v)
-                            document.documentElement.classList.toggle('dark', v)
-                            localStorage.setItem(profileKey + ':dark', v ? '1' : '0')
-                          }}
+                          onChange={(e) => changeTheme(e.target.checked)}
                         />
                         Modo escuro
                       </label>

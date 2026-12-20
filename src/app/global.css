@@ -27,7 +27,7 @@
   top: -5px;
   right: -5px;
   border-radius: 10px;
-  background: var(--primary);
+  background: var(--solid-accent);
   color: white;
   font-size: 10px;
   padding: 1px 5px;
@@ -46,8 +46,8 @@
   }
 }
 .avatar {
-  width: 36px;
-  height: 36px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -95,39 +95,46 @@
     --primary: #ba8bff;
     --soft: #382559;
     --hover: #7830bc;
+    --muted-surface: #292635;
+    --interactive: #302c40;
+    --control-border: #494558;
+    --nav-text: #d0ccdd;
+    --nav-active: #d3b4ff;
+    --chart-blue: #80a7ff;
+    --solid-accent: #7934ce;
   }
-  .dark
-    :is(
-      .shell aside,
-      header,
-      .drawer,
-      .card,
-      .search,
-      .btn:not(.primary, .review, .danger),
-      input,
-      select,
-      textarea,
-      td,
-      .memberPicker > div,
-      .quick,
-      .selectWrap,
-      .tools,
-      .workspace,
-      .legend,
-      .segments button.on,
-      .recharts-default-tooltip
-    ) {
-    background-color: var(--card) !important;
+  .dark :is(.user > span, .segments, .track, .pill, .value small, kbd, .quick) {
+    background: var(--muted-surface);
+    color: var(--sub);
+    border-color: var(--line);
+  }
+  .dark .stat:not(.stat0) .statFoot {
+    background: var(--muted-surface);
+    border-color: var(--line);
+    color: var(--sub);
+  }
+  .dark .stat:not(.stat0) .statFoot > span {
     color: var(--text);
   }
-  .dark .shell .stat0,
-  .dark .btn.primary {
-    background: linear-gradient(120deg, #441480, #8321ce) !important;
-    color: white;
-  }
-  .dark :is(th, .segments, .track, td:hover, .pill, .value small, kbd) {
-    background: var(--bg);
+  .dark :is(.legend, nav h3, th, .icon, .categoryList button, td button:not(.textBtn)) {
     color: var(--sub);
+  }
+  .dark :is(.categoryList button, .icon, td button):hover {
+    color: var(--primary);
+  }
+  .dark .zeroRing {
+    background: repeating-conic-gradient(var(--line) 0 118deg, var(--card) 118deg 120deg);
+  }
+  .dark :is(.notice, .insights .review) {
+    color: #ffd18f;
+    background: #422e20;
+    border-color: #704d2d;
+  }
+  .dark td button.deleteSync {
+    color: #ff91a9;
+  }
+  .dark .skeleton {
+    background: var(--muted-surface);
   }
   .dark .recharts-cartesian-axis text {
     fill: var(--sub);
@@ -194,6 +201,13 @@
   --primary: #8011ea;
   --soft: #f3ebff;
   --hover: #6c09ce;
+  --muted-surface: #f4f3f7;
+  --interactive: #f8f7fb;
+  --control-border: #dedbe4;
+  --nav-text: #494551;
+  --nav-active: #7411d9;
+  --chart-blue: #366eff;
+  --solid-accent: var(--primary);
   --radius: 15px;
   --gap: 16px;
   --padding: clamp(20px, 2.1vw, 40px);
@@ -381,7 +395,7 @@ hr {
 }
 .memberPicker label:hover,
 .linkList label:hover {
-  background: #f8f7fb;
+  background: var(--interactive);
 }
 .memberPicker label:has(:checked),
 .linkList label:has(:checked) {
@@ -406,7 +420,7 @@ hr {
 .profileNote {
   padding: 16px;
   border-radius: 12px;
-  background: #f8f7fb;
+  background: var(--interactive);
   display: grid;
   gap: 6px;
   overflow-wrap: anywhere;
@@ -460,7 +474,7 @@ aside {
   width: var(--side);
   position: fixed;
   inset: 0 auto 0 0;
-  background: #fff;
+  background: var(--card);
   border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
@@ -532,7 +546,7 @@ td button:not(.textBtn) {
 .icon:hover,
 td button:hover,
 .result:hover {
-  background: #f4f3f7;
+  background: var(--muted-surface);
   color: var(--primary);
 }
 .workspace,
@@ -562,12 +576,64 @@ td button:hover,
 .user {
   border-top: 1px solid var(--line);
   margin-top: auto;
-  padding: 20px 6px;
+  padding: 20px 1px;
+  gap: 7px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.themeSwitch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  place-items: center;
+  width: 52px;
+  height: 28px;
+  padding: 2px;
+  margin-left: auto;
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: var(--muted-surface);
+  box-shadow: inset 0 0 0 1px var(--control-border);
+  color: var(--sub);
+}
+.themeSwitch::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px #18132433;
+  transition:
+    transform 200ms ease,
+    background 200ms ease;
+}
+.themeSwitch[aria-checked='true']::before {
+  transform: translateX(24px);
+  background: var(--solid-accent);
+}
+.themeSwitch svg.lucide {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+.themeSwitch[aria-checked='false'] svg:first-child {
+  color: #b15a05;
+}
+.themeSwitch[aria-checked='true'] svg:last-child {
+  color: white;
+}
+@media (prefers-reduced-motion: reduce) {
+  .themeSwitch::before {
+    transition: none;
+  }
 }
 .user > span {
   border-radius: 50%;
-  width: 38px;
-  height: 38px;
+  width: 32px;
+  height: 32px;
   background: #f3f2f6;
   color: #45404c;
 }
@@ -585,13 +651,20 @@ td button:hover,
   flex: 1 1 320px;
 }
 .user b,
+.user small,
 .workspace b {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 nav {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
   padding-bottom: 24px;
+}
+nav a:focus-visible {
+  outline-offset: -3px;
 }
 nav h3 {
   font-size: 10.5px;
@@ -608,15 +681,15 @@ nav a {
   padding: 0 12px;
   gap: 11px;
   font-size: 13.5px;
-  color: #494551;
+  color: var(--nav-text);
   font-weight: 450;
   white-space: nowrap;
 }
 nav a:hover {
-  background: #f8f7fb;
+  background: var(--interactive);
 }
 nav a.active {
-  color: #7411d9;
+  color: var(--nav-active);
   background: var(--soft);
   font-weight: 570;
 }
@@ -631,7 +704,7 @@ main {
   min-width: 0;
 }
 header {
-  background: white;
+  background: var(--card);
   border-bottom: 1px solid var(--line);
   padding: 0 var(--padding);
   gap: 16px;
@@ -652,22 +725,22 @@ header > .row {
   font-size: 13px;
 }
 .quick:hover {
-  border-color: #cfccd7;
+  border-color: var(--primary);
 }
 kbd {
   font: inherit;
   margin-left: auto;
   font-size: 11px;
   border: 1px solid #e4e3e9;
-  background: white;
+  background: var(--card);
   padding: 1px 5px;
   border-radius: 5px;
 }
 .btn {
   position: relative;
   display: inline-flex;
-  background: white;
-  border: 1px solid #e2e1e8;
+  background: var(--card);
+  border: 1px solid var(--control-border);
   box-shadow: 0 1px 2px #20113406;
   border-radius: 9px;
   height: 39px;
@@ -686,13 +759,13 @@ kbd {
 }
 .btn:hover,
 .btn:focus-within {
-  background: #f8f7fb;
-  border-color: #d8d5e0;
+  background: var(--interactive);
+  border-color: var(--primary);
 }
 .btn.primary {
-  background: var(--primary);
+  background: var(--solid-accent);
   color: white;
-  border-color: var(--primary);
+  border-color: var(--solid-accent);
   box-shadow: 0 2px 4px #6000af1a;
 }
 .btn.primary:hover {
@@ -954,7 +1027,7 @@ kbd {
   width: 16px;
 }
 .segments .on {
-  background: white;
+  background: var(--card);
   color: var(--primary);
   box-shadow: 0 1px 4px #28124616;
 }
@@ -997,13 +1070,13 @@ kbd {
   justify-content: space-between;
 }
 .gridLines div {
-  border-top: 1px dashed #e9e7ee;
+  border-top: 1px dashed var(--line);
 }
 .emptyChart {
   inset: 0 0 24px;
   justify-content: center;
   align-items: center;
-  background: radial-gradient(ellipse closest-side, #fff 78%, transparent);
+  background: radial-gradient(ellipse closest-side, var(--card) 78%, transparent);
   font-size: 13px;
 }
 .emptyChart > span {
@@ -1024,7 +1097,7 @@ kbd {
 }
 .emptyChart .btn {
   color: var(--primary);
-  border-color: #e4d4f8;
+  border-color: var(--control-border);
   font-size: 12px;
   height: 33px;
   gap: 6px;
@@ -1157,7 +1230,7 @@ kbd {
 }
 .search {
   width: 154px;
-  background: white;
+  background: var(--card);
 }
 .search input {
   width: 100%;
@@ -1180,7 +1253,7 @@ table {
 }
 td,
 th {
-  border-top: 1px solid #efedf2;
+  border-top: 1px solid var(--line);
   padding: 13px 16px;
   text-align: left;
   max-width: 310px;
@@ -1188,7 +1261,7 @@ th {
   text-overflow: ellipsis;
 }
 th {
-  background: #f9f9fb;
+  background: var(--bg);
   color: #575260;
   font-size: 12px;
   padding-block: 11px;
@@ -1209,13 +1282,13 @@ th:first-child {
   padding-left: 21px;
 }
 td {
-  background: white;
+  background: var(--card);
 }
 td button svg.lucide {
   width: 16px;
 }
 tr:hover td {
-  background: #fcfbff;
+  background: var(--interactive);
 }
 .num {
   text-align: right;
@@ -1444,7 +1517,7 @@ form {
   position: fixed;
   inset: 0 0 0 auto;
   width: min(490px, 100%);
-  background: white;
+  background: var(--card);
   z-index: 41;
   box-shadow: -8px 0 48px #1205230f;
   overflow: auto;
@@ -1481,12 +1554,12 @@ legend {
 input:not([type='checkbox'], [type='radio'], .search input),
 select:not(.selectWrap select),
 textarea {
-  background: white;
+  background: var(--card);
   color: var(--text);
   min-width: 0;
   width: 100%;
   font-size: 14px;
-  border: 1px solid #dedbe4;
+  border: 1px solid var(--control-border);
   border-radius: 8px;
   padding: 8px 11px;
   height: 40px;
@@ -1523,13 +1596,13 @@ input[type='checkbox'] {
   justify-content: space-between;
   align-items: center;
   padding: 0 11px;
-  background: white;
-  border: 1px solid #dedbe4;
+  background: var(--card);
+  border: 1px solid var(--control-border);
   border-radius: 8px;
 }
 .dateTrigger[aria-expanded='true'] {
   border-color: #b38cfb;
-  box-shadow: 0 0 0 3px #f1eaff;
+  box-shadow: 0 0 0 3px var(--soft);
 }
 .datePopover {
   position: absolute;
@@ -1540,11 +1613,11 @@ input[type='checkbox'] {
   padding: 5px 7px 9px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: white;
+  background: var(--card);
   box-shadow:
     0 8px 30px #24153520,
     0 2px 6px #2415350b;
-  color: #36343e;
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 .dateHeader,
@@ -1602,7 +1675,7 @@ input[type='checkbox'] {
   border-color: #919bad;
 }
 .datePopover button:hover:not(:disabled) {
-  background: #efeff2;
+  background: var(--interactive);
 }
 .dateGrid button[aria-pressed='true'] {
   border-color: #969fb2;
@@ -1703,8 +1776,12 @@ pre {
   .collapsed aside {
     padding: 0 12px;
   }
-  .collapsed aside :is(strong, button, .workspace > div, .user > div, nav span) {
+  .collapsed aside :is(strong, .logo button, .workspace > div, .user > div, nav span) {
     display: none;
+  }
+  .collapsed aside .user {
+    flex-direction: column;
+    gap: 12px;
   }
   .collapsed aside :is(.logo, .workspace, .user, nav a) {
     padding-inline: 0;

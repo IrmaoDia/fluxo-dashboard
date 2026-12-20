@@ -553,7 +553,7 @@ export function Evolution({
     }
   })
   const empty = !rows.length && !prev.length
-  const colors = [brand.accent, '#366eff', ...brand.palette.slice(1)]
+  const colors = ['var(--primary)', 'var(--chart-blue)', ...brand.palette.slice(1)]
   return (
     <section className="card chart">
       <div className="heading">
@@ -622,6 +622,12 @@ export function Evolution({
                 width={75}
               />
               <Tooltip
+                contentStyle={{
+                  backgroundColor: 'var(--card)',
+                  borderColor: 'var(--line)',
+                  borderRadius: 10,
+                }}
+                cursor={{ fill: 'var(--soft)', stroke: 'var(--line)' }}
                 labelFormatter={(_, payload) => {
                   const index = data.findIndex((x) => x.date === payload[0]?.payload.date)
                   return [days[index], prior[index]]
