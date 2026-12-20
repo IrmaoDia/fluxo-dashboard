@@ -142,7 +142,9 @@ export function TeamSettings({
       {directory && member && (
         <section className="card block">
           <div className="between">
-            <h2>{member.name}</h2>
+            <h2>
+              <ManagerName member={member} showAvatar />
+            </h2>
             <button className="textBtn" onClick={() => pick('')}>
               Fechar detalhes
             </button>
@@ -217,7 +219,7 @@ export function TeamSettings({
               (m) =>
                 m.kind === 'gestor' ? (
                   <button className="textBtn" onClick={() => pick(m.id)}>
-                    <ManagerName member={m} />
+                    <ManagerName member={m} showAvatar />
                   </button>
                 ) : (
                   m.name

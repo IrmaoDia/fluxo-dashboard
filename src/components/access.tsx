@@ -1,6 +1,6 @@
 'use client'
 import { useState, type FormEvent } from 'react'
-import { LogOut, ArrowRight } from 'lucide-react'
+import { LogOut, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { brand } from '@/config/brand'
 import { createClient } from '@/utils/supabase/client'
 import { supabaseKey, supabaseUrl } from '@/utils/supabase/config'
@@ -48,7 +48,8 @@ export function AccessScreen({
   access: keyof typeof screens
   allowSignup?: boolean
 }) {
-  const [mode, setMode] = useState<'link' | 'password' | 'signup'>(allowSignup ? 'link' : 'password')
+  const [mode, setMode] = useState<'password' | 'signup'>('password')
+  const [visible, setVisible] = useState(false)
   const signup = mode === 'signup'
   const [email, setEmail] = useState('')
   const [notice, info] = useState('')
@@ -56,6 +57,7 @@ export function AccessScreen({
   const [error, setError] = useState('')
   const [title, description] = screens[access]
   function switchMode(next: typeof mode) {
+    setVisible(false)
     setMode(next)
     setError('')
     info('')
@@ -91,20 +93,6 @@ export function AccessScreen({
     info('')
     setBusy(true)
     try {
-      if (mode === 'link') {
-        const { error } = await createClient().auth.signInWithOtp({
-          email: email.trim(),
-          options: { shouldCreateUser: false, emailRedirectTo: window.location.origin + '/' },
-        })
-        if (error && error.status === 429) setError('Aguarde alguns minutos antes de pedir outro link.')
-        else if (error && error.code !== 'otp_disabled' && error.code !== 'user_not_found')
-          setError('Não foi possível enviar o link. Tente entrar com senha.')
-        else
-          info(
-            'Se o e-mail estiver cadastrado, você receberá um link. Abra-o neste navegador para entrar.',
-          )
-        return
-      }
       if (signup) {
         const username = String(data.get('username')).trim()
         if (!username) {
@@ -204,19 +192,28 @@ export function AccessScreen({
                 onChange={(e) => setEmail(e.target.value)}
               />
             </label>
-            {mode !== 'link' && (
-              <label>
-                Senha
+            <div className="passwordField">
+              <label htmlFor="access-password">Senha</label>
+              <div>
                 <input
+                  id="access-password"
                   required
-                  type="password"
+                  type={visible ? 'text' : 'password'}
                   name="password"
                   minLength={signup ? 8 : undefined}
                   autoComplete={signup ? 'new-password' : 'current-password'}
                   placeholder={signup ? 'Mínimo de 8 caracteres' : undefined}
                 />
-              </label>
-            )}
+                <button
+                  type="button"
+                  aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'}
+                  aria-controls="access-password"
+                  onClick={() => setVisible(!visible)}
+                >
+                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
             {signup && (
               <>
                 <label>
@@ -250,25 +247,8 @@ export function AccessScreen({
               </a>
             )}
             <button className="btn primary" disabled={busy}>
-              {busy
-                ? 'Aguarde…'
-                : signup
-                  ? 'Criar conta'
-                  : mode === 'link'
-                    ? 'Enviar link de acesso'
-                    : 'Entrar'}{' '}
-              <ArrowRight />
+              {busy ? 'Aguarde…' : signup ? 'Criar conta com e-mail' : 'Entrar'} <ArrowRight />
             </button>
-            {allowSignup && !signup && (
-              <button
-                className="loginLink"
-                type="button"
-                disabled={busy}
-                onClick={() => switchMode(mode === 'link' ? 'password' : 'link')}
-              >
-                {mode === 'link' ? 'Entrar com senha' : 'Receber link por e-mail'}
-              </button>
-            )}
             {allowSignup && (
               <div className="loginSwitch">
                 {signup ? 'Já tem uma conta?' : 'Ainda não tem conta?'}{' '}

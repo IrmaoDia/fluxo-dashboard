@@ -503,7 +503,7 @@ hr {
   gap: 16px;
 }
 .loginScreen .btn,
-.loginScreen form label input,
+.loginScreen form input[name]:not([type='checkbox']),
 .loginScreen form label select {
   border-radius: 10px;
   height: 46px;
@@ -511,6 +511,29 @@ hr {
 }
 .loginScreen .googleLogin {
   gap: 10px;
+}
+.passwordField {
+  display: grid;
+  gap: 7px;
+}
+.passwordField > div {
+  position: relative;
+}
+#access-password {
+  padding-right: 48px;
+}
+.passwordField button {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  width: 44px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--sub);
+}
+.passwordField button:is(:hover, :focus-visible) {
+  color: var(--nav-active);
+  background: var(--soft);
 }
 .loginDivider {
   display: flex;
@@ -558,7 +581,7 @@ hr {
   font-size: 13px;
 }
 @media (max-width: 600px) {
-  .loginScreen form label input,
+  .loginScreen form input[name]:not([type='checkbox']),
   .loginScreen form label select {
     font-size: 16px;
   }
@@ -1526,7 +1549,11 @@ tr:hover td {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.memberName:has(.managerAvatar) {
+  gap: 0;
+}
 .managerAvatar {
+  flex-shrink: 0;
   position: relative;
   display: inline-grid;
   place-items: center;
@@ -1557,7 +1584,7 @@ tr:hover td {
   border-radius: 50%;
   box-shadow: 0 0 0 1px var(--card), 0 1px 3px #19172a24;
 }
-.managerAvatar svg {
+.memberName .managerAvatar svg {
   width: 13px;
   height: 13px;
 }
