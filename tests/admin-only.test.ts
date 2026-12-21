@@ -21,7 +21,7 @@ vi.mock('@/utils/supabase/access', () => ({
   panelAccess: async () => ({ profile: { kind: 'gestor', id: 'manager' } }),
 }))
 test('relatórios administrativos recusam requisições de gestor', async () => {
-  for (const action of ['jobs', 'analyze', 'ledger', 'schedule', 'runJobs']) {
+  for (const action of ['jobs', 'ledger', 'schedule', 'runJobs']) {
     const res = await POST(
       new Request('https://example.test/api/admin', {
         method: 'POST',

@@ -14,7 +14,7 @@ import {
 export const pages = [
   { path: '/', name: 'Visão geral', icon: LayoutGrid, group: 'Principal' },
   { path: '/lancamentos', name: 'Lançamentos', icon: ArrowLeftRight },
-  { path: '/relatorios', name: 'Relatórios e IA', icon: ChartNoAxesCombined, admin: true },
+  { path: '/relatorios', name: 'Relatórios', icon: ChartNoAxesCombined, admin: true },
   { path: '/contas', name: 'Contas de anúncios', icon: WalletCards, group: 'Gerenciamento' },
   { path: '/tags', name: 'Classificações', icon: Tags },
   { path: '/financeiro', name: 'Resultado financeiro', icon: ChartPie, admin: true },

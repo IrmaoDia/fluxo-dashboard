@@ -8,7 +8,7 @@ Para um painel já configurado, abra **Integrações → Configurar integração
 
 ### Acesso do gestor
 
-Com OAuth do Supabase configurado, abra **Integrações → Ativar acesso pessoal** e autorize o Claude com o login do gestor. As ferramentas usam as mesmas contas do painel pessoal. Revogar essa conexão preserva as demais conexões. O acesso de novos gestores começa desativado.
+Com OAuth do Supabase configurado, abra **Integrações** e autorize o Claude com o login do gestor. As ferramentas usam as mesmas contas do painel pessoal. Revogar essa conexão preserva as demais conexões. Novos gestores já começam com o acesso pessoal ativo. Em caso de revogação, use **Ativar acesso pessoal** para reativá-lo.
 
 ### Configuração inicial do administrador
 

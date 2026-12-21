@@ -465,7 +465,7 @@ export function Reports() {
         compare={b}
         forced={['Mensal', 'Anual', 'Conta', 'Categoria', 'Plataforma'].includes(g) ? g : 'Total'}
       />
-      {!s.manager && <Closings key={JSON.stringify(f)} />}
+      {!s.manager && <Closings />}
     </div>
   )
 }

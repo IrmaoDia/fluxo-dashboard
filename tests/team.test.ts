@@ -63,7 +63,6 @@ it('o cadastro alimenta o ranking, separa gastos e impede perfis forjados', asyn
     'jobs',
     'schedule',
     'runJobs',
-    'analyze',
     'providers',
     'previewAds',
     'commitAds',

@@ -27,9 +27,15 @@ it('lista só gestores com autorização ativa do Claude, mesmo antes da primeir
         await tx`create table auth.oauth_consents(user_id uuid,client_id uuid,scopes text,
         granted_at timestamptz default now(),revoked_at timestamptz)`
         await tx`insert into auth.oauth_clients values (${client},'https://claude.ai/api/mcp/auth_callback',null)`
-        const [manager] =
-          await tx`insert into fluxo.members(auth_id,name,email,kind,platform_id,revoked)
-        select ${sub},'Gestor','gestor@example.test','gestor',id,false from fluxo.platforms limit 1 returning id`
+        await tx`create temporary table signup(id uuid, email text, raw_user_meta_data jsonb) on commit drop`
+        await tx`create trigger on_signup after insert on signup for each row execute function fluxo.register_member()`
+        await tx`insert into signup values
+          (${sub},'gestor@example.test','{"fluxo_name":"Gestor","fluxo_kind":"gestor","fluxo_platform":"meta_ads"}'),
+          (${randomUUID()},'outro@example.test','{"fluxo_name":"Outro","fluxo_kind":"outro","fluxo_platform":"meta_ads"}')`
+        const [manager, other] =
+          await tx`select id,revoked from fluxo.members where auth_id in (select id from signup) order by kind`
+        expect(manager.revoked).toBe(false)
+        expect(other.revoked).toBe(true)
         await expect(operation(action, manager.id)).rejects.toThrow('Acesso restrito')
         await tx`insert into auth.oauth_consents(user_id,client_id,scopes) values (${sub},${randomUUID()},'email')`
         expect(await operation(action)).toHaveLength(0)

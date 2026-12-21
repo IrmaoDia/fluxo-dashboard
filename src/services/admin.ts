@@ -9,7 +9,7 @@ import {
   supabaseOAuth,
   type Tx,
 } from './db'
-import { analyze, frequencies, runJobs } from './jobs'
+import { frequencies, runJobs } from './jobs'
 import { lookupAccount, previewAds, commitAds, connected } from './providers'
 import { ledgerEntry } from '@/lib/ledger'
 import { day, currency } from '@/lib/domain'
@@ -74,12 +74,10 @@ export async function admin(body: Record<string, unknown>, managerId?: string) {
         return { ok: true }
       })
     }
-    case 'analyze':
     case 'schedule':
     case 'jobs':
     case 'runJobs': {
       ensure(!managerId, 'Acesso restrito ao administrador.')
-      if (action === 'analyze') return analyze(body.filter)
       if (action === 'runJobs') return runJobs(false)
       if (action === 'schedule') {
         const list = body.list
@@ -98,7 +96,6 @@ export async function admin(body: Record<string, unknown>, managerId?: string) {
       return {
         list: w.frequencies,
         jobs,
-        ai: !!(process.env.ANTHROPIC_API_KEY && process.env.CLAUDE_MODEL),
       }
     }
     case 'lookupAccount':
