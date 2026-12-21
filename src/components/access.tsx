@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react'
 import { LogOut, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { brand } from '@/config/brand'
 import { createClient } from '@/utils/supabase/client'
-import { supabaseKey, supabaseUrl } from '@/utils/supabase/config'
 
 export function SignOut() {
   const [busy, setBusy] = useState(false)
@@ -61,30 +60,6 @@ export function AccessScreen({
     setMode(next)
     setError('')
     info('')
-  }
-  async function google() {
-    setBusy(true)
-    setError('')
-    info('')
-    try {
-      const settings = await fetch(supabaseUrl + '/auth/v1/settings', {
-        headers: { apikey: supabaseKey! },
-        cache: 'no-store',
-      })
-      if (settings.ok && (await settings.json()).external?.google === false) {
-        setError('O acesso com Google ainda não está disponível. Entre com seu e-mail.')
-        return
-      }
-      const { error } = await createClient().auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: window.location.origin + '/' },
-      })
-      if (error) throw error
-    } catch {
-      setError('Não foi possível entrar com Google. Tente novamente ou use seu e-mail.')
-    } finally {
-      setBusy(false)
-    }
   }
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -159,15 +134,6 @@ export function AccessScreen({
         {access !== 'login' && <p>{description}</p>}
         {access === 'login' && (
           <form method="post" key={mode} onSubmit={login}>
-            {allowSignup && !signup && (
-              <>
-                <button className="btn googleLogin" type="button" onClick={google} disabled={busy}>
-                  <img src="/google.svg" width="18" height="18" alt="" />
-                  Continuar com Google
-                </button>
-                <div className="loginDivider">ou use seu e-mail</div>
-              </>
-            )}
             {notice && <p role="status">{notice}</p>}
             {signup && (
               <label>

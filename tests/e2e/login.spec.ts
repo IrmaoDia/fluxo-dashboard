@@ -38,21 +38,8 @@ test('login por senha e cadastro por e-mail permitem mostrar e ocultar a senha',
   await expect(page.getByRole('status')).toContainText('Confira seu e-mail')
 })
 
-test('Google informa indisponibilidade ou inicia OAuth', async ({ page }) => {
-  let enabled = false
-  await page.route('**/auth/v1/settings', (route) =>
-    route.fulfill({ json: { external: { google: enabled } } }),
-  )
-  await page.route('**/auth/v1/authorize**', (route) => route.fulfill({ body: 'Google' }))
+test('login usa apenas e-mail e senha', async ({ page }) => {
   await page.goto('/login')
-  const google = page.getByRole('button', { name: 'Continuar com Google' })
-  await google.click()
-  await expect(page.locator('form').getByRole('alert')).toContainText('ainda não está disponível')
-  enabled = true
-  const auth = page.waitForRequest('**/auth/v1/authorize**')
-  await google.click()
-  const url = new URL((await auth).url())
-  expect(url.searchParams.get('provider')).toBe('google')
-  expect(url.searchParams.get('redirect_to')).toBe('http://127.0.0.1:3101/')
-  expect(url.searchParams.has('code_challenge')).toBe(true)
+  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
+  await expect(page.getByText(/Continuar com Google|ou use seu e-mail/i)).toHaveCount(0)
 })

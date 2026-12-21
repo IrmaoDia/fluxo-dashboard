@@ -509,9 +509,6 @@ hr {
   height: 46px;
   font-size: 14px;
 }
-.loginScreen .googleLogin {
-  gap: 10px;
-}
 .passwordField {
   display: grid;
   gap: 7px;
@@ -534,20 +531,6 @@ hr {
 .passwordField button:is(:hover, :focus-visible) {
   color: var(--nav-active);
   background: var(--soft);
-}
-.loginDivider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  color: var(--sub);
-}
-.loginDivider::before,
-.loginDivider::after {
-  content: '';
-  height: 1px;
-  flex: 1;
-  background: var(--line);
 }
 .loginLink,
 .loginSwitch {
